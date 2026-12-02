@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <base href="/forest-math/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8ed">
+  <title>森林小镇</title>
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./games.css">
+  <link rel="stylesheet" href="./first-meal.css">
+  <link rel="modulepreload" href="./games.js">
+  <link rel="modulepreload" href="./audio.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="town-header">
+    <div class="town-frame header-inner">
+      <a class="town-brand" href="#" data-route="" aria-label="森林小镇首页">
+        <span class="town-brand-mark" aria-hidden="true"><i></i></span>
+        <span>森林小镇</span>
+      </a>
+      <div class="header-controls">
+        <button class="shell-button utility-button sound-button" type="button" id="master-sound" aria-pressed="true">
+          <span class="sound-icon" aria-hidden="true"><i></i></span><span id="sound-label">声音</span>
+        </button>
+        <button class="shell-button utility-button parent-button" type="button" id="parent-entry" aria-haspopup="dialog">
+          <span class="parent-icon" aria-hidden="true"><i></i></span>家长
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="town-frame town-main" id="app"></main>
+  <dialog class="parent-dialog" id="parent-dialog" aria-labelledby="parent-title"></dialog>
+  <p class="shell-sr-only" id="shell-announcement" role="status"></p>
+</body>
+</html>
