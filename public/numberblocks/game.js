@@ -252,44 +252,44 @@ const NumberPuppets = (() => {
 const NumberSounds = {
   extra: {
   "equals10": {
-    "src": "/numberblocks/media/voice-equals10-aa8df5bb0a66.mp3",
-    "duration": 1.032
+    "src": "/numberblocks/media/voice-equals10-1d462204a0e3.mp3",
+    "duration": 1.2
   },
   "ten": {
-    "src": "/numberblocks/media/voice-ten-c245098781a5.mp3",
-    "duration": 0.504
+    "src": "/numberblocks/media/voice-ten-0d8e255efe3e.mp3",
+    "duration": 0.695
   },
   "equals9": {
-    "src": "/numberblocks/media/voice-equals9-7248451d0b03.mp3",
-    "duration": 1.032
+    "src": "/numberblocks/media/voice-equals9-d462f14721c7.mp3",
+    "duration": 1.23
   },
   "nine": {
-    "src": "/numberblocks/media/voice-nine-bf37ea3a3e24.mp3",
-    "duration": 0.552
+    "src": "/numberblocks/media/voice-nine-e27ebb593bfb.mp3",
+    "duration": 0.885
   },
   "equals8": {
-    "src": "/numberblocks/media/voice-equals8-ec031e9051ba.mp3",
-    "duration": 0.936
+    "src": "/numberblocks/media/voice-equals8-992abdaff2e5.mp3",
+    "duration": 1.268
   },
   "eight": {
-    "src": "/numberblocks/media/voice-eight-03320978a579.mp3",
-    "duration": 0.384
+    "src": "/numberblocks/media/voice-eight-ebb732005ea1.mp3",
+    "duration": 0.65
   },
   "equals7": {
-    "src": "/numberblocks/media/voice-equals7-e245f43d7a3c.mp3",
-    "duration": 1.056
+    "src": "/numberblocks/media/voice-equals7-c4ac44164fca.mp3",
+    "duration": 1.225
   },
   "seven": {
-    "src": "/numberblocks/media/voice-seven-b1ca45a972a0.mp3",
-    "duration": 0.576
+    "src": "/numberblocks/media/voice-seven-594def41f9ae.mp3",
+    "duration": 0.985
   },
   "equals6": {
-    "src": "/numberblocks/media/voice-equals6-9357e2d4ad57.mp3",
-    "duration": 1.008
+    "src": "/numberblocks/media/voice-equals6-12b40c2f1996.mp3",
+    "duration": 1.335
   },
   "six": {
-    "src": "/numberblocks/media/voice-six-cd9ddbd19fe4.mp3",
-    "duration": 0.528
+    "src": "/numberblocks/media/voice-six-e6bf45796165.mp3",
+    "duration": 0.64
   }
 },
   rate:24000,
