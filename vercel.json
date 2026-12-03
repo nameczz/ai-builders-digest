@@ -10,7 +10,13 @@
     { "source": "/training", "destination": "https://sanyoumu-training.vercel.app/training" },
     { "source": "/training/:path*", "destination": "https://sanyoumu-training.vercel.app/training/:path*" },
     { "source": "/seal-playground", "destination": "/seal-playground/index.html" },
+    { "source": "/numberblocks", "destination": "/numberblocks/index.html" },
     { "source": "/demo", "destination": "/demo.html" },
     { "source": "/demo/", "destination": "/demo.html" }
+  ],
+  "headers": [
+    { "source": "/home/static/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/numberblocks/static/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/numberblocks/media/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ]
 }

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d4e7d7">
+<title>数字积木游乐场 · 三又木</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="/numberblocks/media/puppet-1-658f936baff0.webp">
+<link rel="preload" as="fetch" type="audio/mpeg" crossorigin href="/numberblocks/media/voices-and-cues-84158444eab2.mp3">
+<link rel="stylesheet" href="/numberblocks/game.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<image id="chalk-art" data-src="/numberblocks/media/chalk-marks-33fc0926a46f.webp" width="305" height="462"/>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3.5 9h4l5-4v14l-5-4h-4zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3.5 9h4l5-4v14l-5-4h-4zM17 9l5 6m0-6-5 6"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M4.5 9a8 8 0 1 1-.1 6M4.3 3.8v5.5h5.5"/></symbol>
+<symbol id="slate-icon" viewBox="0 0 80 80">
+  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="11" y="14" width="58" height="43" rx="5"/><path d="M8 58h64M27 59l-5 9m31-9 5 9"/>
+  </g>
+  <g fill="currentColor"><rect x="21" y="36" width="10" height="10" rx="2"/><rect x="34" y="36" width="10" height="10" rx="2"/><rect x="34" y="23" width="10" height="10" rx="2"/></g>
+</symbol>
+<symbol id="one-icon" viewBox="0 0 80 80">
+  <g transform="rotate(-5 40 42)" fill="currentColor">
+    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+      <path d="M40 4v9M22 39Q15 40 8 32m50 7q9-1 14-10M30 56l-4 15m23-15 3 15"/>
+    </g>
+    <path fill-rule="evenodd" d="M24 19h33q4 0 4 4v31q0 5-5 5H24q-5 0-5-5V24q0-5 5-5z
+      M40 23a10.5 10.5 0 1 0 .01 0z M30 47q9 4 20-1-3 9-10 9t-10-8z"/>
+    <circle cx="41" cy="33.5" r="4.6"/>
+  </g>
+</symbol>
+<symbol id="separate-icon" viewBox="0 0 80 80">
+  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35 24q-8-10-22-4m4-8-6 9 10 5M45 24q8-10 22-4m-4-8 6 9-10 5"/>
+  </g>
+  <g fill="currentColor">
+    <rect x="9" y="38" width="25" height="26" rx="4.5" transform="rotate(-13 21.5 51)"/>
+    <rect x="46" y="38" width="25" height="26" rx="4.5" transform="rotate(13 58.5 51)"/>
+  </g>
+</symbol>
+</defs></svg>
+<div id="loading" aria-live="polite"><progress aria-label="正在准备图片和声音"></progress><button type="button" hidden onclick="location.reload()">重新加载</button></div>
+<main inert aria-busy="true" class="stage" id="stage" aria-label="数字积木游乐场，五以内加法">
+<canvas id="landscape" aria-hidden="true"></canvas><svg id="breeze" aria-hidden="true"></svg>
+<section class="board" id="board" aria-label="算式小黑板">
+  <button class="icon-key" id="board-toggle" type="button" aria-label="打开小黑板" aria-expanded="false" aria-controls="records">
+    <svg class="board-mark" aria-hidden="true" viewBox="0 0 80 80"><use href="#slate-icon"/></svg>
+  </button>
+  <ol id="records" aria-label="拼过的算式" aria-live="polite" hidden></ol>
+</section>
+<div id="actors" role="group" aria-label="可以拖动的数字积木"></div>
+<div class="actions">
+  <button class="icon-key" id="split" type="button" aria-label="拆开积木" disabled><svg aria-hidden="true" viewBox="0 0 80 80"><use href="#separate-icon"/></svg></button>
+  <button class="icon-key" id="add" type="button" aria-label="添一块积木"><svg aria-hidden="true" viewBox="0 0 80 80"><use href="#one-icon"/></svg></button>
+</div>
+<div class="tools" id="tools" role="group" aria-label="游戏设置">
+  <button class="icon-key" id="audio" type="button" aria-label="关闭声音" aria-pressed="true" title="关闭声音"><svg aria-hidden="true"><use href="#sound"/></svg></button>
+  <button class="icon-key" id="reset" type="button" aria-label="重新开始" title="重新开始"><svg aria-hidden="true"><use href="#again"/></svg></button>
+  <span class="build-version" aria-label="版本 008">v008</span>
+</div>
+<div id="tip" class="sr" role="status"></div>
+</main>
+
+<script defer src="/numberblocks/game.js" onerror="document.querySelector('#loading progress').hidden=true;document.querySelector('#loading button').hidden=false"></script>
+</body></html>
