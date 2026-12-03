@@ -246,27 +246,26 @@ const NumberPuppets = (() => {
 })();
 
 const NumberSounds = {
-  rate:24000,
+  rate:48000,
   regions: {
-    one: [0, 12960],
-    two: [14400, 14400],
-    three: [30240, 13680],
-    four: [45360, 16320],
-    five: [63120, 17280],
-    plus: [81840, 12480],
-    equals2: [95760, 21600],
-    equals3: [118800, 23280],
-    equals4: [143520, 23280],
-    equals5: [168240, 27600],
-    invite: [197280, 67200],
-    madeFive: [265920, 49296],
-    merge: [316656, 25920],
-    split: [344016, 8520],
-    add: [353976, 6120],
-    on: [361536, 10248],
-    chalk: [373224, 18960],
+    one: [0, 21216],
+    plus: [21216, 25584],
+    oneTarget: [46800, 22080],
+    equals2: [68880, 61028],
+    two: [129908, 32468],
+    three: [162376, 33744],
+    equals3: [196120, 60240],
+    four: [256360, 33744],
+    equals4: [290104, 60240],
+    five: [350344, 33744],
+    equals5: [384088, 60240],
+    merge: [444328, 51840],
+    split: [496168, 17040],
+    add: [513208, 12240],
+    on: [525448, 20496],
+    chalk: [545944, 37920],
   },
-  cues:"/numberblocks/media/voices-and-cues-84158444eab2.mp3",
+  cues:"/numberblocks/media/voices-and-cues-7aeb29bcd7bb.mp3",
   music:"/numberblocks/media/garden-music-421110f23a6c.mp3"
 };
 
@@ -279,7 +278,6 @@ const PlaygroundAudio = (() => {
   let context, samples, musicBuffer, musicGain, musicSource, chalkSource;
   let enabled = true, active = false, musicOffset = 0, musicStart = 0;
   let speechEnd = 0, plusEnd = -1;
-  let invited = false, celebratedFive = false;
 
   let musicRequest;
   let wantsMusic = false;
@@ -394,21 +392,13 @@ const PlaygroundAudio = (() => {
     victoryGain.gain.setValueAtTime(speechEnd > now ? .52 : .85, now);
     victoryGain.gain.setTargetAtTime(.34, operandTime - .065, .032);
     play('merge', now, victoryGain);
-    say(numbers[target], operandTime);
-    say('equals' + result, speechEnd + .10);
-    if (result === 5 && !celebratedFive) {
-      celebratedFive = true;
-      say('madeFive', speechEnd + .30);
-    }
+    say(target === 1 ? 'oneTarget' : numbers[target], operandTime);
+    say('equals' + result, speechEnd + .13);
   }
   function effect(key) {
     if (!activate()) return;
     if (key === 'split') stop();
     play(key, context.currentTime);
-    if (key === 'add' && !invited) {
-      invited = true;
-      say('invite', Math.max(context.currentTime + .16, speechEnd + .08));
-    }
   }
   function board(open) {
     if (chalkSource) { chalkSource.stop(); chalkSource = null; }
