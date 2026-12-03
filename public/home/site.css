@@ -23,14 +23,12 @@ nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clam
 h2 { font-size: clamp(20px, 2vw, 28px); letter-spacing: -.035em; }
 .arrow { flex: none; display: grid; place-items: center; width: 33px; height: 33px; border: 1.5px solid; border-radius: 50%; font: bold 20px/1 system-ui,sans-serif; }
 .forest .scene { background: #c4d9aa; }
-.awning { position: absolute; inset: 0 0 auto; height: 16%; background: repeating-linear-gradient(90deg, #547f60 0 12.5%, #f7e9bb 12.5% 25%); border-bottom: 4px solid #456447; }
-.counter { position: absolute; inset: auto 0 0; height: 11%; background: #e7ad64; border-top: 4px solid #ab713e; }
-.rabbit { position: absolute; inset: auto 0 6%; width: 65%; height: 82%; object-fit: contain; margin: auto; }
+.forest .scene img { display: block; width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; object-position: 53% center; }
 .ocean { --ink: #274957; }
 .ocean .scene { background: #bde3ec; }
 .sun { position: absolute; top: 11%; right: 12%; height: 22%; aspect-ratio: 1; background: #ffde8d; border-radius: 50%; }
 .sea { position: absolute; inset: 61% -12% -48%; border-radius: 50% 45% 0 0; background: #7dbec8; transform: rotate(-8deg); }
-.seal { position: absolute; width: 64%; height: 73%; inset: 13% 0 auto; margin: auto; object-fit: contain; filter: drop-shadow(0 4px 0 #50899155); }
+.seal { position: absolute; width: 83%; height: 88%; inset: 7% 0 auto; margin: auto; object-fit: contain; }
 .gym { --ink: #503b35; }
 .gym .scene { background: #efb590; }
 .court { position: absolute; width: 85%; aspect-ratio: 1; border: 3px solid #ffdcba; border-radius: 50%; top: 12%; left: -40%; }
