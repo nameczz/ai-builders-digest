@@ -26,13 +26,20 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 .board.is-open #board-toggle{background:transparent;border:0;box-shadow:none;transform:none}
 .board.is-open #board-toggle:focus-visible{outline-offset:-4px}
 .board.is-open .board-mark,.board ol[hidden]{display:none}
-.board ol{position:absolute;inset:4.02% 5.4% 5.8%;margin:0;padding:0;list-style:none;
-  display:grid;grid-template-rows:repeat(6,minmax(0,1fr));pointer-events:none}
+/* Slate artwork: writing bands run from y=19 to y=394 in the 497px image. */
+.board ol{position:absolute;inset:3.82294% 5.4% 20.72435%;margin:0;padding:0;list-style:none;
+  display:grid;grid-template-rows:repeat(5,minmax(0,1fr));pointer-events:none}
+#record-pager{position:absolute;left:5.4%;right:5.4%;top:87.6%;transform:translateY(-50%);z-index:2;display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.5cqw,24px);pointer-events:none;color:#fff5d9}
+#record-pager[hidden]{display:none}
+#record-pager button{pointer-events:auto;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:10px;border:2px solid #fff5d9;border-radius:12px;background:#ffffff18;color:inherit}
+#record-pager button:disabled{opacity:.32}
+#record-pager button:enabled:active{background:#ffffff36}
+#record-pager svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#record-page{min-width:52px;text-align:center;font:700 14px/1.2 "Trebuchet MS",sans-serif}
 .board li{display:grid;grid-template-columns:1.14fr .32fr 1.58fr .35fr 2.18fr;
-  grid-template-rows:minmax(0,.40fr) minmax(0,.60fr);align-items:center;justify-items:center;padding:.16cqh 0 .26cqh;
+  grid-template-rows:minmax(0,.40fr) minmax(0,.60fr);align-items:center;justify-items:center;padding:max(2px,.45cqh) 0;
   animation:write .27s ease-out both}
-.chalk-number,.chalk-sign{color:#fff5d9;align-self:end;font:700 1.76cqw/1 "Trebuchet MS","Arial Rounded MT Bold",sans-serif}
-.chalk-sign{color:#ede9d7;font-size:1.48cqw}
+.chalk-number{color:#fff5d9;align-self:end;font:700 1.76cqw/1 "Trebuchet MS","Arial Rounded MT Bold",sans-serif}
 .chalk-picture{width:calc(var(--cols) * 2.58cqw);max-width:100%;height:100%;max-height:2.92cqw}
 .chalk-operator{width:1.29cqw;height:1.29cqw}
 @keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -133,3 +140,8 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
   .tools { left:max(12px,env(safe-area-inset-left)); }
   .build-version { display:none; }
 }
+
+.reset-ghost{position:absolute;pointer-events:none;z-index:2;transform-origin:50% 80%;animation:reset-away .34s ease-in both}
+@keyframes reset-away{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-2.5cqh) scale(.2) rotate(-9deg)}}
+.reset-burst .fusion-star{background:#e9faff}.reset-burst .fusion-ring{border-color:#f7ffff;box-shadow:0 0 0 2px #a2d9c1}
+@media(prefers-reduced-motion:reduce){.reset-ghost{display:none}.reset-burst .fusion-ring{opacity:.6}}

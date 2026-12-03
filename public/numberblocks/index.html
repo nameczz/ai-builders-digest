@@ -43,13 +43,18 @@
 </symbol>
 </defs></svg>
 <div id="loading" aria-live="polite"><progress aria-label="正在准备图片和声音"></progress><button type="button" hidden onclick="location.reload()">重新加载</button></div>
-<main inert aria-busy="true" class="stage" id="stage" aria-label="数字积木游乐场，五以内加法">
+<main inert aria-busy="true" class="stage" id="stage" aria-label="数字积木游乐场，十以内加法">
 <canvas id="landscape" aria-hidden="true"></canvas><svg id="breeze" aria-hidden="true"></svg>
 <section class="board" id="board" aria-label="算式小黑板">
-  <button class="icon-key" id="board-toggle" type="button" aria-label="打开小黑板" aria-expanded="false" aria-controls="records">
+  <button class="icon-key" id="board-toggle" type="button" aria-label="打开小黑板" aria-expanded="false" aria-controls="records record-pager">
     <svg class="board-mark" aria-hidden="true" viewBox="0 0 80 80"><use href="#slate-icon"/></svg>
   </button>
   <ol id="records" aria-label="拼过的算式" aria-live="polite" hidden></ol>
+  <nav id="record-pager" aria-label="算式翻页" hidden>
+    <button id="record-previous" type="button" aria-label="上一页算式" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    <span id="record-page" role="status" aria-label="第 1 页，共 1 页">1 / 1</span>
+    <button id="record-next" type="button" aria-label="下一页算式" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></svg></button>
+  </nav>
 </section>
 <div id="actors" role="group" aria-label="可以拖动的数字积木"></div>
 <div class="actions">
@@ -59,10 +64,11 @@
 <div class="tools" id="tools" role="group" aria-label="游戏设置">
   <button class="icon-key" id="audio" type="button" aria-label="关闭声音" aria-pressed="true" title="关闭声音"><svg aria-hidden="true"><use href="#sound"/></svg></button>
   <button class="icon-key" id="reset" type="button" aria-label="重新开始" title="重新开始"><svg aria-hidden="true"><use href="#again"/></svg></button>
-  <span class="build-version" aria-label="版本 008">v008</span>
+  <span class="build-version" aria-label="版本 018">v018</span>
 </div>
 <div id="tip" class="sr" role="status"></div>
 </main>
 
+<script defer src="/numberblocks/puppets-6-10.js"></script>
 <script defer src="/numberblocks/game.js" onerror="document.querySelector('#loading progress').hidden=true;document.querySelector('#loading button').hidden=false"></script>
 </body></html>

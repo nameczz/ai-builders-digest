@@ -1,3 +1,4 @@
+const MAX_BLOCKS = 10;
 // Paint the approved scenery once per resize. Independent clouds, trees and flowers move with the breeze.
 // Measured in the approved 960-pixel-high reference. The walkable row sits
 // 63 pixels in front of the far grass edge. Feet, shadows and the tile seam share this row.
@@ -126,7 +127,7 @@ const NumberPuppets = (() => {
     });
     return {sprite,image,eyes,k,px,py,w:2*px+sprite.width*k,h:py+sprite.height*k+13,
       left:px+l*k,top:py+t*k,bw:(r-l)*k,bh:(b-t)*k,foot:py+sprite.sole*k,span:sprite.width*k};
-  })];
+  }),...NumberPuppetAdditions.figures];
   function spring(){return {v:0,speed:0}}
   function advance(s,target,h,stiffness,drag){
     s.speed+=((target-s.v)*stiffness-s.speed*drag)*h;
@@ -206,6 +207,9 @@ const NumberPuppets = (() => {
     c.save();c.translate(pivotX,pivotY-7*lift);c.rotate(clamp(r.tilt.v,-tiltLimit,tiltLimit));
     c.scale(1-breath*.8+.053*impact,1+breath-.064*impact);
     c.translate(-pivotX+g.px,-pivotY+g.py);c.scale(g.k,g.k);
+    if(g.cutout){
+      NumberPuppetAdditions.draw(c,g,r,{t,lift,wave,reduced});c.restore();return;
+    }
     let frontAngle=0;
     for(let j=0;j<4;j++){
       const side=j%2?1:-1,arm=j<2,a=sp.anchors[j];
@@ -239,13 +243,55 @@ const NumberPuppets = (() => {
   function prepare() {
     return Promise.all(figures.slice(1).map(({image,sprite}) => {
       if (!image.getAttribute('src') || (image.complete && !image.naturalWidth)) image.src = sprite.src;
-      return image.decode();
+      return image.decode().then(()=>{const g=figures[sprite.n];if(g.cutout)NumberPuppetAdditions.prepareEyes(g)});
     }));
   }
   return {prepare,geometry:n=>figures[n],make,hold,pull,release,render};
 })();
 
 const NumberSounds = {
+  extra: {
+  "equals10": {
+    "src": "/numberblocks/media/voice-equals10-aa8df5bb0a66.mp3",
+    "duration": 1.032
+  },
+  "ten": {
+    "src": "/numberblocks/media/voice-ten-c245098781a5.mp3",
+    "duration": 0.504
+  },
+  "equals9": {
+    "src": "/numberblocks/media/voice-equals9-7248451d0b03.mp3",
+    "duration": 1.032
+  },
+  "nine": {
+    "src": "/numberblocks/media/voice-nine-bf37ea3a3e24.mp3",
+    "duration": 0.552
+  },
+  "equals8": {
+    "src": "/numberblocks/media/voice-equals8-ec031e9051ba.mp3",
+    "duration": 0.936
+  },
+  "eight": {
+    "src": "/numberblocks/media/voice-eight-03320978a579.mp3",
+    "duration": 0.384
+  },
+  "equals7": {
+    "src": "/numberblocks/media/voice-equals7-e245f43d7a3c.mp3",
+    "duration": 1.056
+  },
+  "seven": {
+    "src": "/numberblocks/media/voice-seven-b1ca45a972a0.mp3",
+    "duration": 0.576
+  },
+  "equals6": {
+    "src": "/numberblocks/media/voice-equals6-9357e2d4ad57.mp3",
+    "duration": 1.008
+  },
+  "six": {
+    "src": "/numberblocks/media/voice-six-cd9ddbd19fe4.mp3",
+    "duration": 0.528
+  }
+},
   rate:24000,
   regions: {
     one: [0, 10512],
@@ -272,7 +318,8 @@ const NumberSounds = {
 // Speech and action cues share one clock. The backing loop has its own source and gain.
 const PlaygroundAudio = (() => {
   'use strict';
-  const numbers = ['', 'one', 'two', 'three', 'four', 'five'];
+  const numbers = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const extraSamples = {};
   const playing = new Set();
   const bedLevel = .24, speechBedLevel = .12;
   let context, samples, musicBuffer, musicGain, musicSource, chalkSource;
@@ -287,13 +334,18 @@ const PlaygroundAudio = (() => {
     return decoder.decodeAudioData(await response.arrayBuffer());
   }
   async function prepare() {
-    if (samples) return;
+    if (samples && Object.keys(extraSamples).length === Object.keys(NumberSounds.extra).length) return;
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     // Decode cues without starting playback or consuming the first touch on iOS.
     const decoder = Offline ? new Offline(1, 1, 48000) : (context ||= new Audio());
-    samples = await decode(NumberSounds.cues, decoder);
+    await Promise.all([
+      samples ? Promise.resolve() : decode(NumberSounds.cues, decoder).then(buffer => {samples = buffer}),
+      ...Object.entries(NumberSounds.extra).map(async ([key, item]) => {
+        if (!extraSamples[key]) extraSamples[key] = await decode(item.src, decoder);
+      })
+    ]);
   }
   function startMusic() {
     if (musicSource || !wantsMusic || !enabled || document.hidden) return;
@@ -341,9 +393,10 @@ const PlaygroundAudio = (() => {
     } catch { return false; }
   }
   function play(key, when, volume = null) {
-    const [offset, length] = NumberSounds.regions[key];
+    const extra = extraSamples[key];
+    const [offset, length] = extra ? [0, extra.duration * NumberSounds.rate] : NumberSounds.regions[key];
     const source = context.createBufferSource();
-    source.buffer = samples;
+    source.buffer = extra || samples;
     source.connect(volume || context.destination);
     playing.add(source);
     source.onended = () => {
@@ -365,7 +418,7 @@ const PlaygroundAudio = (() => {
   }
   function say(key, when) {
     play(key, when);
-    speechEnd = when + NumberSounds.regions[key][1] / NumberSounds.rate;
+    speechEnd = when + (extraSamples[key]?.duration ?? NumberSounds.regions[key][1] / NumberSounds.rate);
     updateBed();
   }
   function stop() {
@@ -419,9 +472,11 @@ const PlaygroundAudio = (() => {
   const get = id => document.getElementById(id);
   const stage = get('stage'), layer = get('actors'), add = get('add'), split = get('split');
   const boardPanel=get('board'), boardToggle=get('board-toggle'), recordList=get('records');
+  const recordPager=get('record-pager'), recordPrevious=get('record-previous'), recordNext=get('record-next'), recordPageLabel=get('record-page');
   let snapTarget=null, keyboardPiece=null;
-  const patterns = ['1+1','1+2','1+3','2+2','1+4','2+3'];
   const records = new Set(), elById = new Map(), rigs = new Map();
+  const recordRows = new Map(), recordsPerPage=5;
+  let recordPage=0;
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   let pieces = [], active = null, serial = 0, drag = null;
   let sound = true, lastW=0, lastH=0, frame=0, lastFrame=0;
@@ -430,8 +485,17 @@ const PlaygroundAudio = (() => {
   function unit(){
     const H=stage.clientHeight,W=stage.clientWidth,figures=pieces.map(p=>NumberPuppets.geometry(p.n));
     const tallest=Math.max(205,...figures.map(g=>g.foot));
-    const rowWidth=figures.reduce((sum,g)=>sum+g.span+14,0);
-    return Math.min(H*.17,W * (H > W ? .24 : .14),H*(groundLine-.03)*100/tallest,W*.84*100/Math.max(rowWidth,1));
+    const rowWidth=figures.reduce((sum,g)=>sum+g.span,0);
+    const {left,right}=floorEdges();
+    const gaps=Math.max(0,pieces.length-1)*.012+.018;
+    const available=Math.max(.12,right-left-gaps);
+    let scale=Math.min(H*.17,W * (H > W ? .24 : .14),H*(groundLine-.03)*100/tallest,W*available*100/Math.max(rowWidth,1));
+    const board=surfaceRect(boardPanel);
+    if(figures.some(g=>H*groundLine-g.sprite.height*g.k*scale/100<board.b+5)){
+      const besideBoard=Math.max(.12,right-Math.max(left,board.r/W+.012)-gaps);
+      scale=Math.min(scale,W*besideBoard*100/Math.max(rowWidth,1));
+    }
+    return scale;
   }
   function floorY(p){
     const g=NumberPuppets.geometry(p.n);
@@ -458,7 +522,7 @@ const PlaygroundAudio = (() => {
   function nearby(p){
     const a=body(p);let best=null,nearest=Infinity;
     for(const other of pieces){
-      if(other===p)continue;
+      if(other===p||p.n+other.n>MAX_BLOCKS)continue;
       const b=body(other),dx=Math.max(a.l-b.r,b.l-a.r,0),dy=Math.max(a.t-b.b,b.t-a.b,0);
       if(Math.hypot(dx,dy)>Math.max(17,unit()*.43))continue;
       const d=Math.hypot((a.l+a.r-b.l-b.r)*.5,(a.t+a.b-b.t-b.b)*.3);
@@ -470,15 +534,21 @@ const PlaygroundAudio = (() => {
     const r=node.getBoundingClientRect(),s=layer.getBoundingClientRect();
     return {l:r.left-s.left,t:r.top-s.top,r:r.right-s.left,b:r.bottom-s.top};
   }
+  function floorEdges(){
+    const W=stage.clientWidth,H=stage.clientHeight;
+    const tools=surfaceRect(get('tools')),actions=surfaceRect(document.querySelector('.actions'));
+    return {left:H*groundLine>tools.t-4?tools.r/W+.012:.015,
+      right:H*groundLine>actions.t-4?actions.l/W-.012:.984};
+  }
   // Pack figures horizontally on the same ground. Transparent animation padding does not
   // participate in spacing. The board only takes floor space beside a tall figure.
   function groundLayout(){
     const W=stage.clientWidth,H=stage.clientHeight,u=unit()/100;
-    const board=surfaceRect(get('board')),controls=surfaceRect(document.querySelector('.actions'));
+    const board=surfaceRect(get('board')),{left:floorLeft,right:floorRight}=floorEdges();
     const entries=pieces.map(p=>{
       const g=NumberPuppets.geometry(p.n),half=g.span*u/(2*W),top=H*groundLine-g.sprite.height*g.k*u;
-      const min=(top<board.b+5?board.r/W+.012:.015)+half;
-      const controlEdge=H*groundLine>controls.t-4?controls.l/W-.008:.984;
+      const min=Math.max(floorLeft,top<board.b+5?board.r/W+.012:.015)+half;
+      const controlEdge=floorRight;
       const max=controlEdge-half;
       return {p,half,x:p.fall?.toX??p.x,min,max};
     }).sort((a,b)=>a.x-b.x||a.p.id-b.p.id);
@@ -506,7 +576,7 @@ const PlaygroundAudio = (() => {
   function drawPosition(p){
     const el=elById.get(p.id);if(!el)return;
     const s=size(p);
-    Object.assign(el.style,{left:(p.x*100)+'%',top:(p.y*100)+'%',width:s.w+'px',height:s.h+'px'});
+    Object.assign(el.style,{left:(p.x*100)+'%',top:(p.y*100)+'%',width:s.w+'px',height:s.h+'px',zIndex:drag?.id===p.id?'3':'2'});
     const g=NumberPuppets.geometry(p.n),u=unit()/100;
     const height=Math.max(0,floorY(p)-p.y), shadow=el.groundShadow;
     shadow.style.left=(p.x*stage.clientWidth+(g.left+g.bw/2-g.w/2)*u)+'px';
@@ -567,12 +637,12 @@ const PlaygroundAudio = (() => {
     for(const [id,el] of elById)if(!ids.has(id)){el.groundShadow.remove();el.remove();elById.delete(id);rigs.delete(id)}
     for(const p of pieces){if(!elById.has(p.id))spawnNode(p);drawPosition(p)}
     const count=total();
-    add.disabled=count>=5;split.disabled=!target();updateSelection();
+    add.disabled=count>=MAX_BLOCKS;split.disabled=!target();updateSelection();
     const t=get('tip');
     if(pieces.length===1&&count===1)t.textContent='点一下添积木。';
     else if(pieces.filter(p=>p.parts).length>1)t.textContent='选中积木可以拆开，两块碰在一起可以拼好。';
     else if(pieces.length>1)t.textContent='把两块积木碰一碰，亮起来就松手。';
-    else if(count===5)t.textContent='拼出五啦，点一下可以拆开。';
+    else if(count===MAX_BLOCKS)t.textContent='拼出十啦，点一下可以拆开。';
     else t.textContent='可以再添一块，也可以拆开。';
   }
   // Source rectangles include the original chalk grain and each group's arrangement.
@@ -585,7 +655,32 @@ const PlaygroundAudio = (() => {
     svg.setAttribute('viewBox',[x,y,w,h].join(' '));
     svg.setAttribute('class',operator?'chalk-operator':'chalk-picture');
     svg.style.setProperty('--cols',cols);svg.setAttribute('aria-hidden','true');
-    use.setAttribute('href','#chalk-art');svg.append(use);return svg;
+    // Clip the atlas to its source rectangle before the outer SVG letterboxes.
+    // Otherwise narrow columns reveal neighboring chalk marks above/below Five.
+    const crop=document.createElementNS(ns,'svg');
+    crop.setAttribute('x',x);crop.setAttribute('y',y);crop.setAttribute('width',w);crop.setAttribute('height',h);
+    crop.setAttribute('viewBox',[x,y,w,h].join(' '));crop.setAttribute('overflow','hidden');
+    use.setAttribute('href','#chalk-art');crop.append(use);svg.append(crop);return svg;
+  }
+  function chalkNumber(n){
+    if(n<=5)return chalkPicture(chalkGroups[n],false);
+    // Reuse the approved chalk square without distorting its grain. Two rows of
+    // five keep larger quantities readable at the same size as the old records.
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    const cols=Math.min(n,5),rows=Math.ceil(n/cols);
+    svg.setAttribute('viewBox',`0 0 ${cols*65} ${rows*65}`);
+    svg.setAttribute('class','chalk-picture chalk-large');svg.setAttribute('aria-hidden','true');
+    svg.dataset.count=n;svg.style.setProperty('--cols',cols);
+    for(let i=0;i<n;i++){
+      const cell=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+      cell.setAttribute('x',(i%cols)*65);cell.setAttribute('y',Math.floor(i/cols)*65);
+      cell.setAttribute('width',61);cell.setAttribute('height',61);cell.setAttribute('viewBox','2 2 61 61');
+      use.setAttribute('href','#chalk-art');
+      const filters={6:'hue-rotate(260deg) saturate(1.4)',8:'hue-rotate(315deg) saturate(1.6)',9:'grayscale(1) brightness(1.35)',10:'grayscale(1) brightness(2)'};
+      use.style.filter=n===7?`hue-rotate(${[0,30,60,110,180,230,270][i]}deg) saturate(1.5)`:filters[n];
+      cell.append(use);svg.append(cell);
+    }
+    return svg;
   }
   function setBoard(open){
     const chalk = get('chalk-art');
@@ -595,26 +690,55 @@ const PlaygroundAudio = (() => {
     boardToggle.setAttribute('aria-expanded',String(open));
     boardToggle.setAttribute('aria-label',open?'收起小黑板':'打开小黑板');
     recordList.hidden=!open;
+    recordPager.hidden=!open;
   }
   boardToggle.addEventListener('click',()=>{
     setBoard(recordList.hidden);
     if(!drag){groundLayout();pieces.forEach(drawPosition)}
   });
+  function renderRecords(){
+    const pages=Math.max(1,Math.ceil(records.size/recordsPerPage));
+    recordPage=clamp(recordPage,0,pages-1);
+    recordList.replaceChildren(...[...recordRows.values()].slice(recordPage*recordsPerPage,(recordPage+1)*recordsPerPage));
+    recordPrevious.disabled=recordPage===0;
+    recordNext.disabled=recordPage===pages-1;
+    recordPageLabel.textContent=(recordPage+1)+' / '+pages;
+    recordPageLabel.setAttribute('aria-label','第 '+(recordPage+1)+' 页，共 '+pages+' 页');
+  }
+  function turnRecordPage(step){
+    const next=clamp(recordPage+step,0,Math.max(0,Math.ceil(records.size/recordsPerPage)-1));
+    if(next===recordPage)return;
+    recordPage=next;renderRecords();
+    if(!recordList.hidden)PlaygroundAudio.board(true);
+  }
+  recordPrevious.addEventListener('click',()=>turnRecordPage(-1));
+  recordNext.addEventListener('click',()=>turnRecordPage(1));
+  function clearRecords(){
+    records.clear();recordRows.clear();recordPage=0;renderRecords();
+  }
   function record(a,b){
     const small=Math.min(a,b),large=Math.max(a,b),key=small+'+'+large;
-    if(records.has(key)||!patterns.includes(key))return;
+    if(small<1||small+large>MAX_BLOCKS)return;
+    if(records.has(key)){
+      recordPage=Math.floor([...records].indexOf(key)/recordsPerPage);
+      renderRecords();return;
+    }
     records.add(key);
     const row=document.createElement('li'), tokens=[small,'+',large,'=',small+large];
+    row.dataset.sum=key;
     row.setAttribute('aria-label',small+'加'+large+'等于'+(small+large));
-    for(const token of tokens){
-      const hint=document.createElement('span');
-      hint.className=typeof token==='number'?'chalk-number':'chalk-sign';
+    for(const [index,token] of tokens.entries()){
+      if(typeof token!=='number')continue;
+      const hint=document.createElement('span');hint.className='chalk-number';
+      hint.style.gridColumn=String(index+1);hint.style.gridRow='1';
       hint.textContent=token;hint.setAttribute('aria-hidden','true');row.append(hint);
     }
-    for(const token of tokens){
-      const sign=typeof token==='string';row.append(chalkPicture(sign?chalkSigns[token]:chalkGroups[token],sign));
+    for(const [index,token] of tokens.entries()){
+      const sign=typeof token==='string',picture=sign?chalkPicture(chalkSigns[token],true):chalkNumber(token);
+      picture.style.gridColumn=String(index+1);picture.style.gridRow='2';row.append(picture);
     }
-    recordList.append(row);
+    recordRows.set(key,row);
+    recordPage=Math.floor((records.size-1)/recordsPerPage);renderRecords();
   }
   function animate(now){
     frame=0;
@@ -696,11 +820,12 @@ const PlaygroundAudio = (() => {
     el.classList.add(pose);setTimeout(()=>el.classList.remove(pose),added?620:740);
   }
   function addOne(){
-    if(total()>=5||drag)return;
+    if(total()>=MAX_BLOCKS||drag)return;
     const p=create(1,.69,0);pieces.push(p);
     groundLayout();update();arrivalLight(p,'add');PlaygroundAudio.effect('add');
   }
   function combine(a,b){
+    if(a===b||!pieces.includes(a)||!pieces.includes(b)||a.n+b.n>MAX_BLOCKS)return;
     const x=(a.x+b.x)/2,n=a.n+b.n;
     const foot=Math.max(a.y-floorY(a)+groundLine,b.y-floorY(b)+groundLine);
     const before=reduced.matches?[]:[a,b].map(p=>{
@@ -785,7 +910,7 @@ const PlaygroundAudio = (() => {
       lastX:e.clientX,lastY:e.clientY,lastTime:e.timeStamp};
     const rect=el.getBoundingClientRect(),g=NumberPuppets.geometry(p.n);
     NumberPuppets.hold(rigs.get(p.id),(e.clientX-rect.left)*g.w/rect.width,(e.clientY-rect.top)*g.h/rect.height);
-    el.classList.remove('split-child','just-added');el.setPointerCapture(e.pointerId);el.classList.add('dragging');
+    el.classList.remove('split-child','just-added');el.setPointerCapture(e.pointerId);el.classList.add('dragging');el.style.zIndex='3';
   }
   function moveDrag(e,p){
     if(drag?.id!==p.id||drag.pointer!==e.pointerId)return;
@@ -820,9 +945,21 @@ const PlaygroundAudio = (() => {
   window.addEventListener('focus',PlaygroundAudio.resume);
   window.addEventListener('pagehide',PlaygroundAudio.pause);
   window.addEventListener('pageshow',PlaygroundAudio.resume);
-  function reset(){
-    PlaygroundAudio.stop();keyboardPiece=null;highlight();
-    cancelHold();pieces=[create(1,.495,.802)];active=null;records.clear();recordList.replaceChildren();setBoard(false);layer.querySelectorAll('.merge-ghost,.split-effect').forEach(e=>e.remove());groundLayout();update();wake();
+  function reset(feedback=false){
+    PlaygroundAudio.stop();keyboardPiece=null;highlight();cancelHold();
+    layer.querySelectorAll('.merge-ghost,.split-effect,.reset-ghost,.fusion-light').forEach(e=>e.remove());
+    if(feedback&&!reduced.matches){
+      for(const p of pieces){
+        const src=rigs.get(p.id)?.canvas;if(!src)continue;
+        const ghost=document.createElement('canvas'),box=bounds(p);
+        ghost.width=src.width;ghost.height=src.height;ghost.getContext('2d').drawImage(src,0,0);
+        ghost.className='reset-ghost';ghost.setAttribute('aria-hidden','true');
+        Object.assign(ghost.style,{left:box.l+'px',top:box.t+'px',width:box.w+'px',height:box.h+'px'});
+        layer.append(ghost);setTimeout(()=>ghost.remove(),380);
+      }
+    }
+    pieces=[create(1,.495,.802)];active=null;clearRecords();setBoard(false);groundLayout();update();wake();
+    if(feedback){arrivalLight(pieces[0],'reset');PlaygroundAudio.effect('on')}
   }
   stage.addEventListener('pointerdown',e=>{
     if(!e.target.closest('#audio'))PlaygroundAudio.activate();
@@ -831,7 +968,7 @@ const PlaygroundAudio = (() => {
     if(e.key==='Escape'){cancelHold();if(!recordList.hidden){setBoard(false);boardToggle.focus()}}
   });
   add.onclick=addOne;split.onclick=separate;
-  get('reset').onclick=()=>{PlaygroundAudio.activate();reset()};
+  get('reset').onclick=()=>{PlaygroundAudio.activate();reset(true)};
   get('audio').onclick=()=>{
     sound=!sound;const el=get('audio');el.querySelector('use').setAttribute('href',sound?'#sound':'#mute');el.setAttribute('aria-pressed',String(sound));el.setAttribute('aria-label',sound?'关闭声音':'开启声音');
     el.title=el.getAttribute('aria-label');PlaygroundAudio.setEnabled(sound);

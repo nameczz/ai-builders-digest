@@ -25,4 +25,4 @@ async function versionEntry(entry, directory, filenames) {
 }
 
 await versionEntry('index.html', 'home', await readdir(join(output, 'home')));
-await versionEntry('numberblocks/index.html', 'numberblocks', ['game.css', 'game.js']);
+await versionEntry('numberblocks/index.html', 'numberblocks', ['game.css', 'puppets-6-10.js', 'game.js']);
