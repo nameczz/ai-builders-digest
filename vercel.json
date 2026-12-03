@@ -1,6 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "out",
   "rewrites": [
+    { "source": "/forest-math", "destination": "https://sanyoumu-forest-math.vercel.app/forest-math" },
+    { "source": "/forest-math/:path*", "destination": "https://sanyoumu-forest-math.vercel.app/forest-math/:path*" },
+    { "source": "/training", "destination": "https://sanyoumu-training.vercel.app/training" },
+    { "source": "/training/:path*", "destination": "https://sanyoumu-training.vercel.app/training/:path*" },
+    { "source": "/seal-playground", "destination": "/seal-playground/index.html" },
     { "source": "/demo", "destination": "/demo.html" },
     { "source": "/demo/", "destination": "/demo.html" }
   ]

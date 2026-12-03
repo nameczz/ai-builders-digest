@@ -1,6 +1,6 @@
 # 团团游乐场
 
-基于 `seal-playground-pixi-v0.11.html` 拆分的独立子目录。原生 HTML/CSS/JavaScript ES modules，继续使用附件内的 PixiJS，不增加框架、构建器或依赖。资讯站和旧 `/demo` 保持原样。
+基于 `seal-playground-pixi-v0.11.html` 拆分的独立子目录。原生 HTML/CSS/JavaScript ES modules，继续使用附件内的 PixiJS，不增加框架、构建器或依赖。旧版试玩入口为 `/demo`。
 
 ## 页面入口
 
@@ -43,4 +43,4 @@ npm run build
 
 测试覆盖路由、重复进入、重玩、画画连续进度、拼图取消/完成、音乐暂停，以及共享运行时初始化和跨场景中断。测试中的 Pixi/DOM 替身只验证逻辑，不能证明 GPU 画面或音质；应在支持 WebGL 的浏览器补做摘帽、拉伸、眼神、触摸及横竖屏视觉回归。
 
-生产沿用现有仓库 Git → Vercel 流程；Next 静态导出会原样复制本目录。无需改动旧 `/demo` 路由或站点首页。
+生产沿用现有仓库 Git → Vercel 流程；主站静态构建会将本目录原样复制到发布目录。
