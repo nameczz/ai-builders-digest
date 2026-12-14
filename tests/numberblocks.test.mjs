@@ -15,7 +15,14 @@ function fixture(width=1200,height=900,options={}){
   const noop=()=>{},nodes=new Map(),sources=[],events={},observers=[];
   const listen=(event,fn)=>(events[event]??=[]).push(fn);
   const emit=event=>events[event]?.forEach(fn=>fn());
-  let scheduled=0;
+  const frames=new Map();
+  let scheduled=0,now=0;
+  function step(ms=100){
+    now+=ms;
+    const pending=[...frames.values()];
+    frames.clear();
+    for(const fn of pending)fn(now);
+  }
   function canvasContext(){
     let matrix=[1,0,0,1,0,0];const stack=[],draws=[];
     const context={draws,fills:[],ellipses:[],ellipse(...args){this.ellipses.push(args)},globalCompositeOperation:'source-over',globalAlpha:1,getImageData:()=>({data:new Uint8ClampedArray(4)}),
@@ -98,8 +105,9 @@ function fixture(width=1200,height=900,options={}){
   const doc={hidden:false,hasFocus:()=>true,addEventListener:listen,getElementById:get,
     querySelector:s=>s==='.actions'?get('actions'):get(s.slice(1)),
     createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)};
-  const sandbox={console,document:doc,performance:{now:()=>0},setTimeout:noop,clearTimeout:noop,
-    requestAnimationFrame:()=>++scheduled,cancelAnimationFrame:noop,devicePixelRatio:1,
+  const sandbox={console,document:doc,performance:{now:()=>now},setTimeout:noop,clearTimeout:noop,
+    requestAnimationFrame:fn=>{frames.set(++scheduled,fn);return scheduled},
+    cancelAnimationFrame:id=>frames.delete(id),devicePixelRatio:1,
     ResizeObserver:class{constructor(fn){observers.push(fn)}observe(){}},matchMedia:()=>({matches:options.reduced??true,addEventListener:noop}),
     Image:class{constructor(){this.complete=true;this.naturalWidth=350;this.naturalHeight=980;this.decoding=''} getAttribute(){return this.src} decode(){return Promise.resolve()}},
     Path2D:class{moveTo(){} lineTo(){} closePath(){} rect(){} addPath(){}},
@@ -109,7 +117,8 @@ function fixture(width=1200,height=900,options={}){
   vm.runInContext(additions,sandbox);
   // Instrument the private closure only in the test runtime. No debug API or
   // alternate game logic is shipped to the browser.
-  sandbox.location={hash:options.hash??'#free',reload:noop};
+  sandbox.location={hash:options.hash??'#free',reload:noop,
+    replace(hash){this.hash=hash;emit('hashchange')}};
   sandbox.localStorage=options.storage??{getItem:()=>null,setItem:noop};
   vm.runInContext(castSource
     .replace('layer.width=layer.height=640;', 'layer.dataset.portrait=n;layer.width=layer.height=640;')
@@ -124,7 +133,7 @@ function fixture(width=1200,height=900,options={}){
       load(values){pieces=values.map(n=>create(n,.5,0));groundLayout();update()},
       audio:PlaygroundAudio,geometry:NumberPuppets.geometry,ready:start()};`);
   vm.runInContext(source,sandbox);
-  return {game:sandbox.game,nodes,sources,sandbox,emit,get scheduled(){return scheduled},
+  return {game:sandbox.game,nodes,sources,sandbox,emit,step,frames,get scheduled(){return scheduled},
     resize(w,h){width=w;height=h;observers.forEach(fn=>fn())}};
 }
 
@@ -621,7 +630,7 @@ test('default screen offers free play or all nine numbers, with working back but
   assert.equal(nodes.get('add').querySelector('use').getAttribute('href'),'#one-icon');
 });
 
-test('lesson 3 plays all six distinct shapes, celebrates, advances, and waits for replay',async()=>{
+test('lesson 3 plays all six distinct shapes and requests lesson 4 once after the celebration',async()=>{
   const {nodes,view,state,draw,drag,sources,sandbox}=await lesson();
   const seen=new Set();
   const sounds=vm.runInContext('NumberSounds',sandbox);
@@ -646,7 +655,8 @@ test('lesson 3 plays all six distinct shapes, celebrates, advances, and waits fo
     assert.equal(state.filled.length,3);
     draw(800);draw(510);draw(390);draw(600);
     assert.equal(state.index,i);
-    draw(500);draw(480);draw(320);
+    draw(500);draw(480);
+    assert.equal(draw(320),i===5?4:undefined);
     if(i<5){
       assert.equal(cues().at(-1),'split');
       assert.equal(state.index,i+1);
@@ -655,12 +665,68 @@ test('lesson 3 plays all six distinct shapes, celebrates, advances, and waits fo
     }
   }
   assert.equal(seen.size,6);
-  draw(10000);
+  assert.equal(draw(10000),undefined);
   assert.equal(state.finished,true);assert.equal(state.index,5);
-  assert.equal(nodes.get('replay').hidden,false);
-  nodes.get('replay').onclick();
-  assert.equal(state.index,0);assert.equal(state.finished,false);assert.equal(state.win,null);
   assert.equal(nodes.get('replay').hidden,true);
+});
+
+test('one continuous run advances from 2 through 10, with replay only after the last number',async()=>{
+  const {game,nodes,sandbox,frames,step}=fixture(1024,768,{hash:'#learn-2'});
+  await game.ready;
+  const stage=nodes.get('stage'),canvas=nodes.get('lesson'),replay=nodes.get('replay');
+  for(let n=2;n<=10;n++){
+    const count=n===2?2:6;
+    assert.equal(sandbox.location.hash,'#learn-'+n);
+    assert.equal(stage.dataset.page,'learn-'+n);
+    assert.equal(sandbox.scene.state.loose.length,n);
+    for(let i=0;i<count;i++){
+      assert.equal(sandbox.scene.state.index,i);
+      for(let j=0;j<n;j++)canvas.listeners.keydown({key:'Enter',preventDefault(){}});
+      assert.equal(sandbox.scene.state.win,0);
+      for(let j=0;j<35;j++)step();
+      assert.equal(stage.dataset.page,'learn-'+n,'stay for the celebration');
+      if(n<10||i<count-1)assert.equal(replay.hidden,true);
+      step();
+      assert.equal(frames.size,1,'only one active animation loop');
+      canvas.getContext('2d').draws.length=0;
+    }
+  }
+  for(let j=0;j<40;j++)step();
+  assert.equal(stage.dataset.page,'learn-10');
+  assert.equal(replay.hidden,false);
+  replay.onclick();
+  assert.equal(sandbox.scene.state.index,0);
+  assert.equal(sandbox.scene.state.win,null);
+  assert.equal(replay.hidden,true);
+  nodes.get('change-mode').onclick();
+  assert.equal(frames.size,0);
+  assert.ok(nodes.get('screen-options').children.every(b=>b.classList.contains('passed')));
+});
+
+test('automatic advance respects saved progress, pause, reset and leaving the lesson',async()=>{
+  for(const action of ['resume','reset','leave','replay']){
+    const storage={getItem:key=>key.endsWith('-3')?'5':action==='replay'?'6':'2',setItem(){}};
+    const {game,nodes,sandbox,step,emit,frames}=fixture(844,390,{hash:'#learn-3',storage,reduced:false});
+    await game.ready;
+    nodes.get('audio').onclick();
+    for(let i=0;i<3;i++)nodes.get('lesson').listeners.keydown({key:'Enter',preventDefault(){}});
+    for(let i=0;i<34;i++)step();
+    sandbox.document.hidden=true;emit('visibilitychange');
+    step(5000);
+    assert.equal(frames.size,0);
+    assert.equal(nodes.get('stage').dataset.page,'learn-3');
+    sandbox.document.hidden=false;emit('visibilitychange');
+    if(action==='reset')nodes.get('reset').onclick();
+    if(action==='leave')nodes.get('change-mode').onclick();
+    step();step();step();
+    const expected=action==='leave'?'numbers':action==='reset'?'learn-3':'learn-4';
+    assert.equal(nodes.get('stage').dataset.page,expected);
+    assert.equal(nodes.get('audio').getAttribute('aria-pressed'),'false');
+    if(action==='resume')assert.equal(sandbox.scene.state.index,2);
+    if(action==='replay')assert.equal(sandbox.scene.state.index,0);
+    if(action==='reset')assert.equal(sandbox.scene.state.win,null);
+    if(action==='leave')assert.equal(frames.size,0);
+  }
 });
 
 test('lesson 3 keeps every selected pair in place and reverses undo and supply in order',async()=>{
@@ -763,7 +829,7 @@ test('lesson shape strip matches all six targets and colours only completed grou
     draw(3600);
   }
   check(6);
-  nodes.get('replay').onclick();check(0);
+  assert.equal(nodes.get('replay').hidden,true);
 });
 
 test('lesson keeps square fronts, numbered heads and four complete limbs in every orientation',async()=>{

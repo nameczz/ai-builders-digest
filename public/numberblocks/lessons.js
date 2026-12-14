@@ -265,6 +265,7 @@ const BlockLessons = (() => {
     c.restore();
   }
   function forNumber(goal){
+    const nextNumber=levels[goal+1]?goal+1:null;
     const shapes=levels[goal],sizes=shapes.map(bounds);
     const slots=Array.from({length:goal},(_,i)=>i);
     function stripLayout(w,h){
@@ -349,7 +350,8 @@ const BlockLessons = (() => {
       const before=state.win;
       state.win+=dt;
       if(state.index===shapes.length-1){
-        if(state.win>=times.next+450){state.finished=true;return 'finish'}
+        const end=nextNumber?times.play:times.next+450;
+        if(state.win>=end){state.finished=true;return 'finish'}
       }else{
         if(state.win>=times.play){Object.assign(state,round(state.index+1));return 'ready'}
         if(before<times.split&&state.win>=times.split)return 'split';
@@ -629,7 +631,10 @@ const BlockLessons = (() => {
           v=layout(v.w,v.h,state.index);
           flash=null;flights.clear();controls();
         }
-        if(phase==='finish'){controls();PlaygroundAudio.effect('on')}
+        if(phase==='finish'){
+          if(nextNumber)return nextNumber;
+          controls();PlaygroundAudio.effect('on');
+        }
         const t=clock/1000,quiet=reduced.matches;
         c.clearRect(0,0,v.w,v.h);
         progress(c,v,state);

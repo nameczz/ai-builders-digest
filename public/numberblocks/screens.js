@@ -167,7 +167,13 @@ const PlayScreens=(()=>{
       frame=0;
       if(!scene||document.hidden||suspended)return;
       const delta=last===null?0:Math.min(100,now-last);
-      last=now;scene.draw(delta);
+      last=now;
+      const nextNumber=scene.draw(delta);
+      if(nextNumber){
+        // Let hashchange retire this scene and start exactly one new frame loop.
+        location.replace('#learn-'+nextNumber);
+        return;
+      }
       frame=requestAnimationFrame(tick);
     }
     function refresh(){
