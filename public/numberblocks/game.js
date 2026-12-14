@@ -184,7 +184,7 @@ const NumberPuppets = (() => {
     c.save();c.translate(anchor[0],anchor[1]);c.rotate(rotation);c.translate(-anchor[0],-anchor[1]);
     drawPart(c,img,part,scale);c.restore();
   }
-  function render(r,dt,unit,look,reduced){
+  function render(r,dt,unit,look,reduced,lit=false){
     const g=figures[r.n],sp=g.sprite,c=r.ctx,img=g.image;
     dt=Math.min(dt,.05);update(r,dt,reduced);
     const target=r.down&&r.age<r.lookUntil?r.lastLook:look;
@@ -200,7 +200,7 @@ const NumberPuppets = (() => {
     if(!img.complete||!img.naturalWidth)return;
     const t=r.age+r.seed*4.8,lift=reduced?0:clamp(r.lift.v,0,1);
     const wave=reduced?0:beat(t%(5.8+r.seed),.8,2.2)*(1-lift);
-    const breath=reduced?0:Math.sin(t*2.05)*.009*(1-lift);
+    const breath=reduced||lit?0:Math.sin(t*2.05)*.009*(1-lift);
     const impact=reduced?0:Math.sin((1-r.land)*Math.PI*2)*r.land;
     const pivotX=g.w/2+(r.gripX-g.w/2)*lift,pivotY=g.foot+(r.gripY-g.foot)*lift;
     const tiltLimit=Math.min(.20,27/Math.max(100,pivotY,g.foot-pivotY));
@@ -240,13 +240,40 @@ const NumberPuppets = (() => {
     }
     c.restore();
   }
-  function prepare() {
-    return Promise.all(figures.slice(1).map(({image,sprite}) => {
+  // Reuse a white silhouette of the current pose so the rim follows the digits
+  // and moving limbs. The CSS glow sits outside the canvas and cannot clip it.
+  const rimOffsets=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
+  function lightPose(r,unit){
+    const c=r.ctx,g=figures[r.n];
+    const mask=r.rimMask??=document.createElement('canvas');
+    if(mask.width!==r.canvas.width)mask.width=r.canvas.width;
+    if(mask.height!==r.canvas.height)mask.height=r.canvas.height;
+    const m=mask.getContext('2d');
+    m.globalCompositeOperation='copy';
+    m.drawImage(r.canvas,0,0);
+    m.globalCompositeOperation='source-in';
+    m.fillStyle='#fff';
+    m.fillRect(0,0,mask.width,mask.height);
+
+    c.save();
+    c.globalCompositeOperation='source-atop';
+    c.globalAlpha=.22;
+    c.fillStyle='#fffbdc';
+    c.fillRect(0,0,g.w,g.h);
+    c.globalCompositeOperation='destination-over';
+    c.globalAlpha=1;
+    const radius=clamp(unit*.038,2.5,8)*100/unit;
+    for(const [x,y] of rimOffsets)c.drawImage(mask,x*radius,y*radius,g.w,g.h);
+    c.restore();
+  }
+  function prepare(numbers) {
+    const requested=numbers?numbers.map(n=>figures[n]):figures.slice(1);
+    return Promise.all(requested.map(({image,sprite}) => {
       if (!image.getAttribute('src') || (image.complete && !image.naturalWidth)) image.src = sprite.src;
       return image.decode().then(()=>{const g=figures[sprite.n];if(g.cutout)NumberPuppetAdditions.prepareEyes(g)});
     }));
   }
-  return {prepare,geometry:n=>figures[n],make,hold,pull,release,render};
+  return {prepare,geometry:n=>figures[n],make,hold,pull,release,render,lightPose,drawRimCrowns};
 })();
 
 const NumberSounds = {
@@ -333,8 +360,9 @@ const PlaygroundAudio = (() => {
     if (!response.ok) throw Error('Audio unavailable: ' + response.status);
     return decoder.decodeAudioData(await response.arrayBuffer());
   }
-  async function prepare() {
-    if (samples && Object.keys(extraSamples).length === Object.keys(NumberSounds.extra).length) return;
+  async function prepare(limit=10) {
+    const extras=limit>5?Object.entries(NumberSounds.extra):[];
+    if (samples && extras.every(([key])=>extraSamples[key])) return;
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
@@ -342,7 +370,7 @@ const PlaygroundAudio = (() => {
     const decoder = Offline ? new Offline(1, 1, 48000) : (context ||= new Audio());
     await Promise.all([
       samples ? Promise.resolve() : decode(NumberSounds.cues, decoder).then(buffer => {samples = buffer}),
-      ...Object.entries(NumberSounds.extra).map(async ([key, item]) => {
+      ...extras.map(async ([key, item]) => {
         if (!extraSamples[key]) extraSamples[key] = await decode(item.src, decoder);
       })
     ]);
@@ -394,6 +422,7 @@ const PlaygroundAudio = (() => {
   }
   function play(key, when, volume = null) {
     const extra = extraSamples[key];
+    if(!extra&&!NumberSounds.regions[key])return null;
     const [offset, length] = extra ? [0, extra.duration * NumberSounds.rate] : NumberSounds.regions[key];
     const source = context.createBufferSource();
     source.buffer = extra || samples;
@@ -417,7 +446,7 @@ const PlaygroundAudio = (() => {
     } else gain.setTargetAtTime(bedLevel, now, .16);
   }
   function say(key, when) {
-    play(key, when);
+    if(!play(key, when))return;
     speechEnd = when + (extraSamples[key]?.duration ?? NumberSounds.regions[key][1] / NumberSounds.rate);
     updateBed();
   }
@@ -448,6 +477,16 @@ const PlaygroundAudio = (() => {
     say(target === 1 ? 'oneTarget' : numbers[target], operandTime);
     say('equals' + result, speechEnd + .13);
   }
+  function count(n, goal) {
+    if (!activate()) return;
+    stop();
+    const now=context.currentTime;
+    const gain=context.createGain();
+    gain.gain.setValueAtTime(n===goal ? .59 : .9,now);
+    gain.connect(context.destination);
+    play(n===goal?'merge':'add',now,gain);
+    say(numbers[n],now+(n===goal ? .22 : .09));
+  }
   function effect(key) {
     if (!activate()) return;
     if (key === 'split') stop();
@@ -464,22 +503,49 @@ const PlaygroundAudio = (() => {
     if (on) effect('on');
     else pause();
   }
-  return {prepare, activate, pick, plus, merge, effect, board, setEnabled, stop, pause, resume};
+  return {prepare, activate, pick, plus, merge, count, effect, board, setEnabled, stop, pause, resume};
 })();
 
 (() => {
   'use strict';
   const get = id => document.getElementById(id);
   const stage = get('stage'), layer = get('actors'), add = get('add'), split = get('split');
+  const actions=document.querySelector('.actions');
+  let sound=true;
+  stage.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#audio'))PlaygroundAudio.activate();
+  },{capture:true});
+  // Consume taps only in the action pad. WebKit can otherwise zoom on the
+  // second touch, especially when the first tap just disabled a button.
+  let pressedAction=null;
+  actions.addEventListener('touchstart',e=>{
+    pressedAction=e.touches.length===1?e.target.closest('button:enabled'):null;
+  },{passive:true});
+  actions.addEventListener('touchcancel',()=>{pressedAction=null});
+  actions.addEventListener('touchend',e=>{
+    const button=pressedAction;pressedAction=null;
+    if(!e.cancelable||e.defaultPrevented)return; // leave native click handling intact
+    e.preventDefault();
+    if(!button||button.disabled||e.touches.length||e.changedTouches.length!==1)return;
+    const {clientX,clientY}=e.changedTouches[0];
+    if(document.elementFromPoint(clientX,clientY)?.closest('button')===button)button.click();
+  },{passive:false});
+  actions.addEventListener('dblclick',e=>e.preventDefault());
+  get('audio').onclick=()=>{
+    sound=!sound;const el=get('audio');el.querySelector('use').setAttribute('href',sound?'#sound':'#mute');el.setAttribute('aria-pressed',String(sound));el.setAttribute('aria-label',sound?'关闭声音':'开启声音');
+    el.title=el.getAttribute('aria-label');PlaygroundAudio.setEnabled(sound);
+  };
+
+  let inFree=false;
   const boardPanel=get('board'), boardToggle=get('board-toggle'), recordList=get('records');
   const recordPager=get('record-pager'), recordPrevious=get('record-previous'), recordNext=get('record-next'), recordPageLabel=get('record-page');
-  let snapTarget=null, keyboardPiece=null;
+  let snapSource=null, snapTarget=null, keyboardPiece=null;
   const records = new Set(), elById = new Map(), rigs = new Map();
   const recordRows = new Map(), recordsPerPage=5;
   let recordPage=0;
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   let pieces = [], active = null, serial = 0, drag = null;
-  let sound = true, lastW=0, lastH=0, frame=0, lastFrame=0;
+  let lastW=0, lastH=0, frame=0, lastFrame=0;
   const total = () => pieces.reduce((sum,p)=>sum+p.n,0);
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   function unit(){
@@ -536,9 +602,9 @@ const PlaygroundAudio = (() => {
   }
   function floorEdges(){
     const W=stage.clientWidth,H=stage.clientHeight;
-    const tools=surfaceRect(get('tools')),actions=surfaceRect(document.querySelector('.actions'));
+    const tools=surfaceRect(get('tools')),controls=surfaceRect(actions);
     return {left:H*groundLine>tools.t-4?tools.r/W+.012:.015,
-      right:H*groundLine>actions.t-4?actions.l/W-.012:.984};
+      right:H*groundLine>controls.t-4?controls.l/W-.012:.984};
   }
   // Pack figures horizontally on the same ground. Transparent animation padding does not
   // participate in spacing. The board only takes floor space beside a tall figure.
@@ -617,13 +683,15 @@ const PlaygroundAudio = (() => {
     });
     layer.append(el);elById.set(p.id,el);
   }
-  function highlight(source,target){
-    const next=target?.id??null;
-    if(next!==null&&next!==snapTarget)PlaygroundAudio.plus();
-    snapTarget=next;
+  function highlight(source=null,target=null){
+    if(!target)source=null;
+    if(source===snapSource&&target===snapTarget)return;
+    snapSource=source;snapTarget=target;
     for(const [id,el] of elById){
-      el.classList.toggle('snap',Boolean(target)&&(id===source.id||id===target.id));
+      el.classList.toggle('snap',id===source?.id||id===target?.id);
     }
+    if(!drag)wake();
+    if(target)PlaygroundAudio.plus();
   }
   function select(p){if(p.parts)active=p.id;updateSelection()}
   function target(){return pieces.find(p=>p.parts&&p.id===active)??pieces.filter(p=>p.parts).sort((a,b)=>b.id-a.id)[0]}
@@ -633,6 +701,7 @@ const PlaygroundAudio = (() => {
   }
   function update(){
     wake();
+    if(snapTarget&&(!pieces.includes(snapTarget)||!pieces.includes(snapSource)))highlight();
     const ids=new Set(pieces.map(p=>p.id));
     for(const [id,el] of elById)if(!ids.has(id)){el.groundShadow.remove();el.remove();elById.delete(id);rigs.delete(id)}
     for(const p of pieces){if(!elById.has(p.id))spawnNode(p);drawPosition(p)}
@@ -741,21 +810,30 @@ const PlaygroundAudio = (() => {
     recordPage=Math.floor((records.size-1)/recordsPerPage);renderRecords();
   }
   function animate(now){
-    frame=0;
+    frame=0;if(!inFree)return;
     const dt=lastFrame ? Math.min(.05,(now-lastFrame)/1000) : 1/60;
     // A held puppet follows every display frame; idle drawings need only 30 frames per second.
     if(!drag&&lastFrame&&now-lastFrame<31){frame=requestAnimationFrame(animate);return}
     lastFrame=now;const u=unit();
+    let movingTarget=false;
     for(const p of pieces){
-      const item=rigs.get(p.id);if(!item)continue;
       if(p.fall){
+        movingTarget=true;
         const t=clamp((now-p.fall.start)/p.fall.duration,0,1);
         const eased=t*t*(3-2*t),end=p.fall;
         p.x=end.fromX+(end.toX-end.fromX)*eased;p.y=end.fromY+(end.toY-end.fromY)*(end.arc===undefined?t*t:eased)
           -(end.arc??0)*4*t*(1-t);
         drawPosition(p);
-        if(t===1){p.fall=null;item.land=1}
+        if(t===1){p.fall=null;rigs.get(p.id).land=1}
       }
+    }
+    // A piece may land beside a held one without another pointermove.
+    if(movingTarget&&drag?.moved){
+      const held=pieces.find(p=>p.id===drag.id);
+      if(held)highlight(held,nearby(held));
+    }
+    for(const p of pieces){
+      const item=rigs.get(p.id);if(!item)continue;
       const other=pieces.filter(q=>q!==p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
       const scan=Math.tanh(2.2*Math.sin(now/2160+p.id*1.91));
       let look=.87*scan;
@@ -764,12 +842,14 @@ const PlaygroundAudio = (() => {
         const towards=Math.sign(other.x-p.x);
         look=drag?.id===other.id?towards:towards*.57+.37*scan;
       }
-      NumberPuppets.render(item,dt,u,look,reduced.matches);
+      const lit=p===snapSource||p===snapTarget;
+      NumberPuppets.render(item,dt,u,look,reduced.matches,lit);
+      if(lit)NumberPuppets.lightPose(item,u);
     }
     if(!document.hidden && (!reduced.matches || drag || pieces.some(p=>p.fall))) frame=requestAnimationFrame(animate);
   }
   function wake(){
-    if(!frame&&!document.hidden){lastFrame=0;frame=requestAnimationFrame(animate)}
+    if(inFree&&!frame&&!document.hidden){lastFrame=0;frame=requestAnimationFrame(animate)}
   }
   reduced.addEventListener('change',wake);
   document.addEventListener('visibilitychange',()=>{
@@ -926,12 +1006,11 @@ const PlaygroundAudio = (() => {
   function endDrag(e,p,cancelled){
     if(drag?.id!==p.id||drag.pointer!==e.pointerId)return;
     if(!cancelled&&e.type==='pointerup')moveDrag(e,p);
-    const d=drag;drag=null;
+    const d=drag,other=snapSource===p?snapTarget:null;drag=null;
     NumberPuppets.release(rigs.get(p.id));
     const el=elById.get(p.id);el.classList.remove('dragging');
     if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId);highlight();
     if(cancelled){PlaygroundAudio.stop();p.x=d.x;p.y=d.y;settle(p);update();return}
-    const other=d.moved&&nearby(p);
     if(other){combine(p,other);return}
     settle(p);
     update();
@@ -961,20 +1040,22 @@ const PlaygroundAudio = (() => {
     pieces=[create(1,.495,.802)];active=null;clearRecords();setBoard(false);groundLayout();update();wake();
     if(feedback){arrivalLight(pieces[0],'reset');PlaygroundAudio.effect('on')}
   }
-  stage.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('#audio'))PlaygroundAudio.activate();
-  },{capture:true});
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){cancelHold();if(!recordList.hidden){setBoard(false);boardToggle.focus()}}
+    if(inFree&&e.key==='Escape'){cancelHold();if(!recordList.hidden){setBoard(false);boardToggle.focus()}}
   });
-  add.onclick=addOne;split.onclick=separate;
-  get('reset').onclick=()=>{PlaygroundAudio.activate();reset(true)};
-  get('audio').onclick=()=>{
-    sound=!sound;const el=get('audio');el.querySelector('use').setAttribute('href',sound?'#sound':'#mute');el.setAttribute('aria-pressed',String(sound));el.setAttribute('aria-label',sound?'关闭声音':'开启声音');
-    el.title=el.getAttribute('aria-label');PlaygroundAudio.setEnabled(sound);
-  };
+  function enterFree(){
+    inFree=true;
+    add.onclick=addOne;split.onclick=separate;
+    get('reset').onclick=()=>{PlaygroundAudio.activate();reset(true)};
+    reset();
+  }
+  function leaveFree(){
+    cancelHold();inFree=false;
+    if(frame)cancelAnimationFrame(frame);
+    frame=lastFrame=0;
+  }
   new ResizeObserver(()=>{
-    if(stage.clientWidth===lastW&&stage.clientHeight===lastH)return;
+    if(!inFree||(stage.clientWidth===lastW&&stage.clientHeight===lastH))return;
     cancelHold();lastW=stage.clientWidth;lastH=stage.clientHeight;
     for(const p of pieces)p.fall=null;groundLayout();update();
   }).observe(stage);
@@ -983,13 +1064,13 @@ const PlaygroundAudio = (() => {
     retry.hidden = true;
     progress.hidden = false;
     try {
-      await Promise.all([NumberPuppets.prepare(), PlaygroundAudio.prepare()]);
+      await Promise.all([NumberPuppets.prepare(), PlaygroundAudio.prepare().catch(()=>{})]);
     } catch {
       progress.hidden = true;
       retry.hidden = false;
       return;
     }
-    reset();
+    PlayScreens.start({enterFree,leaveFree});
     stage.inert = false;
     stage.setAttribute('aria-busy', 'false');
     loading.remove();

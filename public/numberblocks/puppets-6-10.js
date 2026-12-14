@@ -454,6 +454,10 @@ function decorateTenBody(body,img,bodyPath){
       c.drawImage(foot.layer,0,0);c.restore();
     }
     if(g.cutout.bodyLayer)c.drawImage(g.cutout.bodyLayer,0,0);
+    drawEyes(c,g,r,options);
+  }
+  function drawEyes(c,g,r,{t,lift,reduced}){
+    const {spec}=g.cutout;
     const phase=t%(3.85+r.seed*.84);
     const blink=reduced?0:Math.max(0,Math.sin((phase-.72)/.23*Math.PI))*(phase>.72&&phase<.95?1:0)*(1-lift*.73);
     for(const [i,[x,y,rx,ry,pr,lid,angle=0]] of spec.eyes.entries()){
@@ -475,5 +479,5 @@ function decorateTenBody(body,img,bodyPath){
       c.restore();
     }
   }
-  return {figures,draw,prepareEyes,limbAngle};
+  return {figures,draw,drawEyes,prepareEyes,limbAngle};
 })();
