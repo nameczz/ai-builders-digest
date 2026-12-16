@@ -45,15 +45,6 @@ function fixture(width=1200,height=900,options={}){
     constructor(tag='div',id=''){
       this.tagName=tag;this.id=id;this.children=[];this.dataset={};this.attrs={};this.listeners={};
       this.style={setProperty:(k,v)=>{this.style[k]=v}};this.hidden=id==='records';this.disabled=false;
-      if(id==='mode-loop')Object.assign(this,{
-        hidden:true,paused:true,readyState:4,currentTime:0,plays:0,
-        play(){
-          this.plays++;
-          if(options.denyVideo)return Promise.reject(new Error('playback restricted'));
-          this.paused=false;this.listeners.playing?.();return Promise.resolve();
-        },
-        pause(){this.paused=true}
-      });
       const classes=new Set();this.classList={add:(x)=>classes.add(x),remove:x=>classes.delete(x),
         contains:x=>classes.has(x),toggle:(x,value)=>value?classes.add(x):classes.delete(x)};
     }
@@ -64,6 +55,8 @@ function fixture(width=1200,height=900,options={}){
     get firstElementChild(){return this.children[0]}
     getContext(){return this.context??=canvasContext()}
     setAttribute(k,v){this.attrs[k]=String(v)} getAttribute(k){return this.attrs[k]??null}
+    removeAttribute(k){delete this.attrs[k]}
+    focus(){}
     hasAttribute(k){return k in this.attrs}
     append(...items){for(const item of items){item.remove();item.parent=this;this.children.push(item)}}
     prepend(item){item.remove();item.parent=this;this.children.unshift(item)}
@@ -84,10 +77,15 @@ function fixture(width=1200,height=900,options={}){
       return this.children.flatMap(child=>[...(matches(child)?[child]:[]),...child.querySelectorAll(selector)]);
     }
     getBoundingClientRect(){
-      const key=Math.max(44,width*.0732);
-      if(this.id==='board')return {left:width*.0247,top:height*.0324,
-        right:width*.0247+(this.classList.contains('is-open')?width*.5:key),
-        bottom:height*.0324+(this.classList.contains('is-open')?height*.5:key)};
+      const portrait=height>=width;
+      const key=portrait?Math.min(70,Math.max(48,width*.13)):Math.max(44,Math.min(width*.0732064,height*.09766));
+      const x=portrait?12:width*.0247,top=portrait?14:height*.0324;
+      if(this.id==='change-mode')return {left:x,top,right:x+key,bottom:top+key};
+      if(this.id==='board'){
+        const open=this.classList.contains('is-open');
+        const w=portrait?Math.min(width*.8,height*.4,width-2*x-key-8):Math.min(width*.5,height*.667);
+        return {left:width-x-(open?w:key),top,right:width-x,bottom:top+(open?(portrait?w*994/920:height*.5):key)};
+      }
       if(this.id==='tools')return {left:width*.0247,top:height*.962-key,right:width*.0247+key*2+12,bottom:height*.962};
       if(this.id==='actions')return {left:width*.9722-key,top:height*.962-key*2-12,right:width*.9722,bottom:height*.962};
       return {left:0,top:0,right:width,bottom:height,width,height};
@@ -604,7 +602,7 @@ test('default screen offers free play or all nine numbers, with working back but
   assert.equal(stage.inert,false);
   assert.equal(stage.dataset.page,'home');
   assert.equal(back.hidden,true);
-  assert.deepEqual(options.children.map(b=>b.attrs['aria-label']),['自由模式','分解模式']);
+  assert.deepEqual(options.children.map(b=>b.attrs['aria-label']),['自由模式','分解模式','加法模式']);
   options.children[0].onclick();assert.equal(game.total,1);
   assert.equal(stage.dataset.page,'free');assert.equal(back.hidden,false);
   assert.equal(options.hidden,true);assert.equal(nodes.get('lesson').hidden,true);
@@ -978,8 +976,9 @@ test('all 50 shapes can be built in arbitrary order and only a full shape trigge
         assert.deepEqual([...state.filled],order.slice(0,j+1));
         const cue=sources.filter(s=>!s.loop).slice(-2);
         assert.equal(cue[0].started[1],sound.regions[j===goal-1?'merge':'add'][0]/sound.rate);
-        const key=voices[j+1];
-        if(j+1>5)assert.equal(cue[1].buffer.url,sound.extra[key].src);
+        const size=connected(v,state.filled).find(group=>group.includes(cell)).length;
+        const key=voices[size];
+        if(size>5)assert.equal(cue[1].buffer.url,sound.extra[key].src);
         else assert.equal(cue[1].started[1],sound.regions[key][0]/sound.rate);
         assert.equal(state.win,j===goal-1?0:null);
         draw(216);
@@ -1060,9 +1059,10 @@ test('ten accepts separate groups, joins a bridge, then undo restores the groups
   const {state,drag,view,draw,nodes,sandbox}=await lesson(1024,768,{goal:10});
   const groups=vm.runInContext('BlockLessons.components',sandbox);
   const sizes=()=>Array.from(groups(view(),state.filled),g=>g.length);
-  drag(0,0);drag(1,1);drag(2,4);drag(3,3);
+  // The new Ten opens with a cross. Its middle row spans cells 4–8.
+  drag(0,4);drag(1,5);drag(2,8);drag(3,7);
   assert.deepEqual(sizes(),[2,2]);
-  drag(4,2);assert.deepEqual(sizes(),[5]);
+  drag(4,6);assert.deepEqual(sizes(),[5]);
   const undo=nodes.get('split'),add=nodes.get('add');
   for(let i=0;i<10;i++)add.onclick();
   draw(400);assert.equal(state.loose.filter(Boolean).length,10);
@@ -1237,47 +1237,80 @@ test('Three keeps one face and one button square in all six arrangements',async(
 });
 
 
-test('the double stage plays on home only, and static cards keep their own buttons and stars',async()=>{
+test('the animated stage runs only on home, and the nine number cards preserve progress',async()=>{
   const f=fixture(1448,1086,{hash:'',reduced:false,storage:{getItem:k=>k.endsWith('-7')?'6':'0',setItem(){}}});
-  const {game,nodes,sandbox,emit}=f;await game.ready;
-  const loop=nodes.get('mode-loop'),choices=nodes.get('screen-options'),back=nodes.get('change-mode');
-  assert.equal(loop.muted,true);assert.equal(loop.paused,false);assert.equal(loop.plays,1);
-  assert.equal(loop.style.opacity,'1');assert.equal(nodes.get('level-tiles').hidden,true);
-  assert.equal(f.scheduled,0,'no canvas loop in the menu');
-  sandbox.document.hidden=true;emit('visibilitychange');assert.ok(loop.paused);
-  sandbox.document.hidden=false;emit('visibilitychange');assert.equal(loop.plays,2);
-  emit('blur');assert.ok(loop.paused);emit('focus');assert.equal(loop.plays,3);
+  const {game,nodes,sandbox,emit,step,frames}=f;await game.ready;
+  const art=nodes.get('mode-stage'),choices=nodes.get('screen-options'),back=nodes.get('change-mode');
+  assert.equal(art.hidden,false);assert.equal(nodes.get('level-tiles').hidden,true);
+  const animated=()=>assert.equal(frames.size,1);
+  const paused=()=>assert.equal(frames.size,0);
+  animated();
+  const counts=new Set();
+  for(let i=0;i<115;i++){
+    const draws=art.getContext().draws;draws.length=0;step(100);
+    counts.add(draws.length);
+  }
+  assert.ok(counts.size>3,'the three stages assemble and reset');
+  sandbox.document.hidden=true;emit('visibilitychange');paused();
+  sandbox.document.hidden=false;emit('visibilitychange');animated();
+  emit('blur');paused();emit('focus');animated();
   nodes.get('audio').onclick();assert.equal(nodes.get('audio').getAttribute('aria-pressed'),'false');
-  loop.currentTime=5.7;choices.children[1].onclick();
-  assert.ok(loop.hidden&&loop.paused);assert.equal(loop.currentTime,0);
-  assert.equal(nodes.get('level-tiles').hidden,false);assert.ok(nodes.get('mode-still').hidden);
+  choices.children[1].onclick();paused();assert.ok(art.hidden);
+  assert.equal(nodes.get('level-tiles').hidden,false);
   assert.equal(choices.children.length,9);
   const seven=choices.children[5],ten=choices.children[8];
   assert.ok(seven.classList.contains('passed'));assert.equal(seven.attrs['aria-label'],'数字 7，已通关');
   assert.ok(!ten.classList.contains('passed'));
   const x=ten.style.left;
   f.resize(390,844);assert.notEqual(ten.style.left,x);
-  assert.equal(choices.children[8],ten);assert.equal(f.scheduled,0);
-  emit('blur');emit('focus');assert.equal(loop.plays,3);
+  assert.equal(choices.children[8],ten);paused();
+  emit('blur');emit('focus');paused();
   ten.onclick();assert.equal(nodes.get('stage').dataset.page,'learn-10');
-  assert.ok(loop.paused);back.onclick();choices.children[5].onclick();
+  assert.ok(art.hidden);back.onclick();choices.children[5].onclick();
   assert.equal(nodes.get('stage').dataset.page,'learn-7');back.onclick();back.onclick();
-  assert.equal(loop.plays,4);assert.equal(nodes.get('audio').getAttribute('aria-pressed'),'false');
-  choices.children[0].onclick();assert.ok(loop.paused&&loop.hidden);
+  animated();assert.equal(nodes.get('audio').getAttribute('aria-pressed'),'false');
+  choices.children[0].onclick();assert.ok(nodes.get('menu-surface').hidden);
   assert.equal(nodes.get('stage').dataset.page,'free');
 });
 
-test('home retains its still and both routes without autoplay or with reduced motion',async()=>{
-  for(const reduced of [true,false]){
-    const {game,nodes}=fixture(1024,768,{hash:'#home',reduced,denyVideo:true});
-    await game.ready;await Promise.resolve();
-    const loop=nodes.get('mode-loop'),opts=nodes.get('screen-options');
-    assert.ok(loop.paused);assert.equal(loop.plays,reduced?0:1);
-    assert.equal(nodes.get('mode-still').hidden,false);
-    assert.ok(loop.hidden||loop.style.opacity==='0');
-    opts.children[0].onclick();assert.equal(nodes.get('stage').dataset.page,'free');
+test('reduced motion keeps all three stages available without a running home loop',async()=>{
+  const {game,nodes,frames}=fixture(1024,768,{hash:'#home',reduced:true});
+  await game.ready;
+  for(const [i,route] of ['free','numbers','addition'].entries()){
+    assert.equal(frames.size,0);
+    assert.ok(nodes.get('mode-stage').getContext().draws.length);
+    nodes.get('screen-options').children[i].onclick();
+    assert.equal(nodes.get('stage').dataset.page,route);
     nodes.get('change-mode').onclick();
-    opts.children[1].onclick();assert.equal(nodes.get('stage').dataset.page,'numbers');
+  }
+});
+
+test('all addition goals open immediately and only home deals another set',async()=>{
+  const data=new Map();
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  const {game,nodes,resize}=fixture(1024,768,{hash:'',storage});
+  await game.ready;
+  const deal=()=>nodes.get('screen-options').children[2].onclick();
+  const dots=()=>nodes.get('sum-dots').children;
+  const select=n=>{
+    assert.equal(dots().length,8);
+    const b=dots()[n-3];assert.equal(b.disabled,false);b.onclick();
+    assert.equal(b.attrs['aria-current'],'step');
+    assert.equal(dots().filter(d=>d.attrs['aria-current']).length,1);
+    assert.ok(nodes.get('lesson').attrs['aria-label'].includes('等于 '+n+'。'));
+    return nodes.get('lesson').attrs['aria-label'].split('地面数字 ')[1].split('。')[0].split('、').map(Number);
+  };
+  const goals=[3,10,4,9,5,6,7,8];
+  deal();const first=goals.map(select);
+  resize(390,844);nodes.get('reset').onclick();
+  assert.deepEqual(goals.map(select),first);
+  nodes.get('change-mode').onclick();assert.ok(nodes.get('sum-dots').hidden);
+  deal();const next=goals.map(select);
+  assert.deepEqual(next.at(-1),[2,7,4,4]);
+  for(const [i,row] of next.entries()){
+    assert.notDeepEqual([...row].sort(),[...first[i]].sort());
+    assert.equal(row.length,4);
+    assert.ok(row.some((x,j)=>row.some((y,k)=>j!==k&&x+y===goals[i])));
   }
 });
 
@@ -1286,13 +1319,16 @@ test('full portraits, play icons and every number map to the correct artwork on 
   const layout=vm.runInContext('PlayScreens.layout',sandbox);
   for(const [w,h] of [[2732,2048],[1448,1086],[1024,768],[1920,1080],[844,390],[568,320],[390,844],[320,568],[768,1024],[1200,1200],[456,344],[528,536],[536,544]]){
     for(const page of ['home','numbers']){
-      const m=layout(w,h,page),home=page==='home',k=m.w/(home?1448:1366);
-      assert.ok(Math.abs(k-m.h/(home?1086:1024))<1e-6);
+      const m=layout(w,h,page),home=page==='home',k=home?m.k:m.w/1366;
       const hit=(x,y)=>m.items.find(i=>x*k+m.x>=i.x&&x*k+m.x<i.x+i.w&&y*k+m.y>=i.y&&y*k+m.y<i.y+i.h)?.route;
       if(home){
-        for(const [x,y,route] of [[411,855,'free'],[1034,854,'numbers'],[406,557,'free'],[957,449,'numbers'],[1175,268,'numbers']])
-          assert.equal(hit(x,y),route);
+        const routes=['free','numbers','addition'];
+        assert.equal(m.items.length,3);
+        for(const [i,{cx,floor}] of m.items.entries()){
+          for(const offset of [87,-210,-550])assert.equal(hit(cx/k,floor/k+offset),routes[i]);
+        }
       }else{
+        assert.ok(Math.abs(k-m.h/1024)<1e-6);
         for(let i=0;i<9;i++)for(const dx of [70,232]){
           assert.equal(hit(129.5+i%3*378+dx,61+Math.floor(i/3)*308+140),'learn-'+(i+2));
         }
@@ -1302,4 +1338,32 @@ test('full portraits, play icons and every number map to the correct artwork on 
       }
     }
   }
+});
+
+test('skipping to Ten does not complete other goals and the two Fours can make Eight',async()=>{
+  const data=new Map();
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  const {game,nodes,step}=fixture(1024,768,{hash:'',storage});
+  await game.ready;
+  const enter=()=>nodes.get('screen-options').children[2].onclick();
+  const choose=n=>nodes.get('sum-dots').children[n-3].onclick();
+  const key=key=>nodes.get('lesson').listeners.keydown({key,preventDefault(){}});
+  function place(row,pos){
+    for(let i=0;i<=pos;i++)key('ArrowRight');
+    key('Enter');row.splice(pos,1);
+  }
+  enter();choose(10);
+  const row=JSON.parse(data.get('blocks-addition-deck-v1')).rows[7];
+  const index=row.findIndex((x,j)=>row.some((y,k)=>j!==k&&x+y===10));
+  const other=10-row[index];
+  place(row,index);place(row,row.indexOf(other));step(9000);
+  assert.equal(data.get('blocks-addition-solved-v1'),'128');
+  assert.ok(nodes.get('reset').hidden);
+  assert.doesNotMatch(nodes.get('tip').textContent,/全部通过/);
+  nodes.get('change-mode').onclick();enter();choose(8);
+  const next=JSON.parse(data.get('blocks-addition-deck-v1')).rows[5];
+  place(next,next.indexOf(4));place(next,next.indexOf(4));
+  assert.match(nodes.get('tip').textContent,/4 加 4 等于 8。答对了/);
+  step(9000);
+  assert.match(nodes.get('tip').textContent,/空格 加 空格 等于 9/);
 });

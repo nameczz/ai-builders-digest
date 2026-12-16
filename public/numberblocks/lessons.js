@@ -16,11 +16,11 @@ const BlockLessons = (() => {
     2:['1/1','11'],
     4:['11/11','1111','1/1/1/1','1./1./11','111/.1.','.11/11.'],
     5:['11111','11./111','1../1../111','111/.1./.1.','1.1/111','.1./111/.1.'],
-    6:['111/111','11/11/11','111111','1../11./111','.11./1111','1..1/1111'],
-    7:['1111111','111./1111','.1./111/111','.11/111/11.','1.../1.../1.../1111','11./11./111'],
-    8:['11/11/11/11','1111/1111','.11/111/111','.11./.11./1111','1111./.1111','111/1.1/111'],
+    6:['.1./111/.1./.1.','11/11/11','111111','1../11./111','.11./1111','1..1/1111'],
+    7:['111/1.1/1.1','111./1111','.1./111/111','.11/111/11.','1.../1.../1.../1111','11./11./111'],
+    8:['1..1/1111/1..1','1.1/1.1/111/.1.','.11/111/111','.11./.11./1111','1111./.1111','111/1.1/111'],
     9:['111/111/111','1111./11111','11../111./1111','..1../.111./11111','1111/.1../1111','..1../..1../11111/..1../..1..'],
-    10:['11111/11111','11/11/11/11/11','1111111111','111./1111/.111','1111/.11./1111','1.../11../111./1111']
+    10:['..1../.111./11111/..1..','11/11/11/11/11','1.1.1/11111/1...1','111./1111/.111','1111/.11./1111','1.../11../111./1111']
   };
   const levels={
     3:[
@@ -420,7 +420,9 @@ const BlockLessons = (() => {
         if(!place(state,i,cell))return;
         flights.delete(i);keys=-1;selected=-1;
         flash={cell,start:clock};
-        controls();PlaygroundAudio.count(state.filled.length,goal);
+        controls();
+        const group=components(v,state.filled).find(indices=>indices.includes(cell));
+        PlaygroundAudio.count(group.length,goal);
         if(state.win!==null)onComplete(state.index+1);
       }
       function takeBack(){
@@ -663,5 +665,5 @@ const BlockLessons = (() => {
     }
     return {layout,createScene,shapes};
   }
-  return {forNumber,components,levels,palette,colorAt,legHeight,rainbow,one,frontOfOne,assembled,rounded,star,shadow,bounds};
+  return {rays,forNumber,components,levels,palette,colorAt,legHeight,rainbow,one,frontOfOne,assembled,rounded,star,shadow,bounds};
 })();

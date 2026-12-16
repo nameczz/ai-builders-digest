@@ -14,6 +14,7 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 @keyframes flower-sway{from{transform:rotate(-7deg)}to{transform:rotate(8deg)}}
 /* Keep controls and slate lettering proportional on wide, short screens. */
 .stage{--layout-unit:min(1cqw,1.3339844cqh);--key-size:max(44px,calc(7.32064 * var(--layout-unit)));
+  --corner-left:max(2.47%,env(safe-area-inset-left));--corner-right:max(2.47%,env(safe-area-inset-right));--corner-top:max(3.24%,env(safe-area-inset-top));
   --key-radius:calc(var(--key-size) * .22);--key-stroke:max(2px,calc(.16 * var(--layout-unit)))}
 .icon-key{display:grid;place-items:center;appearance:none;width:var(--key-size);height:var(--key-size);padding:0;
   border:var(--key-stroke) solid white;border-radius:var(--key-radius);background:rgba(250,255,252,.61);color:#365957;
@@ -21,7 +22,8 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 .icon-key svg{display:block;width:74%;height:74%;pointer-events:none}
 .icon-key:disabled{background:rgba(240,243,237,.44);color:#7c8f83}
 .icon-key:enabled:active{transform:translateY(2px)}
-.board{position:absolute;left:max(2.47%,env(safe-area-inset-left));top:max(3.24%,env(safe-area-inset-top));width:var(--key-size);height:var(--key-size);border-radius:var(--key-radius);z-index:3}
+#change-mode{position:absolute;z-index:4;top:var(--corner-top);left:var(--corner-left)}
+.board{position:absolute;right:var(--corner-right);top:var(--corner-top);width:var(--key-size);height:var(--key-size);border-radius:var(--key-radius);z-index:3}
 .board.is-open{width:calc(50 * var(--layout-unit));height:50%;background:#355549 url("/numberblocks/media/slate-421c809983ea.webp") center/100% 100% no-repeat;
   box-shadow:inset 0 0 0 max(1px,calc(.14 * var(--layout-unit))) #806c40,inset 0 0 0 max(3px,calc(.68 * var(--layout-unit))) #d3bd87;overflow:hidden}
 #board-toggle{position:absolute;inset:0;z-index:1;width:100%;height:100%}
@@ -45,11 +47,11 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 .chalk-picture{width:calc(var(--cols) * 2.58 * var(--layout-unit));max-width:100%;height:100%;max-height:calc(2.92 * var(--layout-unit))}
 .chalk-operator{width:calc(1.29 * var(--layout-unit));height:calc(1.29 * var(--layout-unit))}
 @keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.actions{position:absolute;right:max(2.78%,env(safe-area-inset-right));bottom:max(3.8%,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:1.35cqh;z-index:4}
+.actions{position:absolute;right:var(--corner-right);bottom:max(3.8%,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:1.35cqh;z-index:4}
 .actions,.actions button{touch-action:none;-webkit-touch-callout:none}
 /* Keep the same touch surface when the last tap disables a button. */
 .actions button:disabled{pointer-events:none}
-.tools{position:absolute;left:max(2.47%,env(safe-area-inset-left));bottom:max(3.8%,env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:1.35cqh}
+.tools{position:absolute;left:var(--corner-left);bottom:max(3.8%,env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:1.35cqh}
 .tools .icon-key svg{width:61%;height:61%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .actor{appearance:none;display:block;pointer-events:none;position:absolute;margin:0;padding:0;border:0;background:none;transform:translate(-50%,-100%);touch-action:none;cursor:grab;overflow:visible;border-radius:22%;user-select:none;-webkit-user-select:none}
 .actor .grab-area{position:absolute;pointer-events:auto;touch-action:none;cursor:inherit}
@@ -137,15 +139,13 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 #loading button { background:#fff; color:#304b3c; border:0; border-radius:14px; font:inherit; padding:12px 20px; }
 
 @media (orientation:portrait) {
-  .stage { --key-size:clamp(48px,13vw,70px); }
-  .board { top:max(14px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); }
-  .board.is-open { width:min(80vw,40svh); height:auto; aspect-ratio:920/994; }
+  .stage { --key-size:clamp(48px,13vw,70px); --corner-left:max(12px,env(safe-area-inset-left));
+    --corner-right:max(12px,env(safe-area-inset-right)); --corner-top:max(14px,env(safe-area-inset-top)); }
+  .board.is-open { width:min(80vw,40svh,calc(100% - var(--corner-left) - var(--corner-right) - var(--key-size) - 8px)); height:auto; aspect-ratio:920/994; }
   .chalk-number,.chalk-sign { font-size:clamp(12px,3.3vw,20px); }
   .chalk-picture { width:calc(var(--cols) * 4.1cqw); max-height:4.9cqw; }
   .chalk-operator { width:2.2cqw; height:2.2cqw; }
   .actions,.tools { flex-direction:row; gap:8px; bottom:max(12px,env(safe-area-inset-bottom)); }
-  .actions { right:max(12px,env(safe-area-inset-right)); }
-  .tools { left:max(12px,env(safe-area-inset-left)); }
   .build-version { display:none; }
 }
 
@@ -155,8 +155,6 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 @media(prefers-reduced-motion:reduce){.reset-ghost{display:none}.reset-burst .fusion-ring{opacity:.6}}
 
 /* Learning mode shares the meadow, touch controls and audio with free play. */
-#change-mode{position:absolute;z-index:4;top:max(3.24%,env(safe-area-inset-top));right:max(2.78%,env(safe-area-inset-right))}
-.learning #change-mode{left:max(2.47%,env(safe-area-inset-left));right:auto}
 .learning .board,.learning #actors,.learning .build-version,#replay[hidden]{display:none}
 #lesson{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none}
 #lesson:focus-visible{outline:3px solid #fff;outline-offset:-4px}
@@ -167,33 +165,46 @@ svg{display:block}.defs,.sr{position:absolute;width:1px;height:1px;overflow:hidd
 #replay svg{width:66%;height:66%}
 
 .stage [hidden]{display:none!important}
-/* The stage video and transparent grid use the hit boxes in screens.js. */
+/* The stage canvas and transparent grid use the hit boxes in screens.js. */
 .choosing .actions,.choosing #reset{display:none}
 .choosing #breeze *{animation:none}
-.stage[data-page="home"] #landscape,.stage[data-page="home"] #breeze{display:none}
-.stage[data-page="home"]{background:linear-gradient(#91edfa,#c5f6fb 48%,#d6f9ef 57%,#a6e9ba 59%,#cff4aa 60%,#cef4ab)}
+.stage[data-page="home"] #landscape,.stage[data-page="home"] #breeze {filter:saturate(1.2) brightness(1.025)}
+.stage[data-page="addition"] .actions {display:none}
+#sum-undo{position:absolute;bottom:max(3.8%,env(safe-area-inset-bottom));right:var(--corner-right);z-index:4}
+#sum-undo svg{width:61%;height:61%}
+@media(orientation:portrait){
+ #sum-undo{bottom:max(12px,env(safe-area-inset-bottom))}
+}
+/* The whole circle remains a tap target, including the current goal. */
+#sum-dots{position:absolute;z-index:3;display:flex;align-items:center;touch-action:manipulation}
+#sum-dots button{display:grid;place-items:center;position:relative;flex:1 1 0;height:100%;min-width:0;appearance:none;
+ border:0;padding:0;border-radius:50%;background:transparent;touch-action:manipulation;-webkit-touch-callout:none;color:#07635f}
+#sum-dots svg{display:block;width:100%;height:100%;transform:scale(.84);overflow:visible;pointer-events:none;
+ filter:drop-shadow(0 .16cqw .32cqw #25484021)}
+#sum-dots .shell{stroke:#fff;stroke-width:4.4;fill:transparent}
+#sum-dots .number{stroke:currentColor;stroke-width:22.5;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#sum-dots button[aria-current="step"] svg{transform:scale(1)}
+#sum-dots button[aria-current="step"] .shell{fill:white}
+#sum-dots button:active{transform:translateY(2px)}
+#sum-dots button:focus-visible{outline:3px solid #008b85;outline-offset:0}
+@media(prefers-reduced-motion:no-preference){
+  #sum-dots svg{transition:transform .17s ease-out}
+  #sum-dots .shell{transition:fill .15s ease-out}
+}
 #menu-surface{position:absolute;pointer-events:none}
 #menu-surface>*{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
-#mode-loop{opacity:0}
-.choosing #change-mode,.choosing #audio{width:var(--menu-key);height:var(--menu-key);border-radius:calc(var(--menu-key)*.25);border-width:max(2px,calc(var(--menu-key)*.035))}
+
+.stage[data-page="home"] #audio{--key-size:var(--menu-key);border-radius:calc(var(--menu-key)*.25)}
 .choosing #change-mode{left:max(var(--menu-left),env(safe-area-inset-left));top:max(var(--menu-top),env(safe-area-inset-top))}
 .choosing .tools{bottom:max(var(--menu-bottom),env(safe-area-inset-bottom));left:max(var(--menu-left),env(safe-area-inset-left))}
 .stage[data-page="home"] .tools{left:var(--menu-left);bottom:var(--menu-bottom)}
-/* The approved film already shows the sound-on glyph, so align the live
-   control over it and only paint an additional glyph while muted. */
-.stage[data-page="home"] #audio{color:#008b83;box-shadow:none;background:#ebfbdc;transition:none}
-.stage[data-page="home"] #audio[aria-pressed="true"]{color:transparent;background:transparent;border-color:transparent}
-.stage[data-page="home"] #audio:active{background:#ffffff70;transform:none}
 #screen-options{position:absolute;inset:0;pointer-events:none}
 #screen-options button{position:absolute;pointer-events:auto;background:transparent;appearance:none;padding:0;border:0;border-radius:10% / 13%;touch-action:manipulation}
 #screen-options button:focus-visible{outline:max(3px,.35cqh) solid #117877;outline-offset:.45cqh}
-#screen-options button:active{background:#ffffff38}
+.stage[data-page="numbers"] #screen-options button:active{background:#ffffff38}
 #screen-options button.passed::after{content:'';position:absolute;top:2%;right:2%;width:15%;aspect-ratio:1;
   background:linear-gradient(#fff562,#ffaf13);clip-path:polygon(50% 0,65% 32%,100% 37%,75% 63%,81% 98%,50% 82%,19% 98%,25% 63%,0 37%,35% 32%)}
-.stage[data-page="home"] #screen-options button:active{background:transparent}
-.stage[data-page="home"] #screen-options button::before{content:'';position:absolute;left:50%;height:19%;aspect-ratio:1;bottom:4%;transform:translateX(-50%);border-radius:50%}
-.stage[data-page="home"] #screen-options button:active::before{background:#ffffff59;box-shadow:0 0 0 .5cqh white}
 @media (hover:hover){
-  .stage[data-page="numbers"] #screen-options button:hover,.stage[data-page="home"] #screen-options button:hover::before{box-shadow:0 0 0 .42cqh #fff9}
+  .stage[data-page="numbers"] #screen-options button:hover{box-shadow:0 0 0 .42cqh #fff9}
 }
 @media (prefers-reduced-motion:reduce){.tree-sway,.flower-sway,.cloud-drift{animation:none}}

@@ -9,6 +9,7 @@
 <link rel="preload" as="image" href="/numberblocks/media/puppet-1-658f936baff0.webp">
 <link rel="preload" as="fetch" type="audio/mpeg" crossorigin href="/numberblocks/media/voices-and-cues-2bb130238576.mp3">
 <link rel="stylesheet" href="/numberblocks/game.css">
+
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -57,12 +58,15 @@
   <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M54 32H10M29 13 10 32l19 19" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
 <div id="menu-surface" hidden aria-hidden="true">
-  <img id="mode-still" draggable="false" fetchpriority="high" src="/numberblocks/media/mode-still-5a9a18945fbc.webp" alt="">
-  <video id="mode-loop" hidden muted loop playsinline disablepictureinpicture disableremoteplayback preload="none" src="/numberblocks/media/mode-loop-297c29cf2b55.mp4"></video>
+  <canvas id="mode-stage" hidden></canvas>
   <img id="level-tiles" hidden draggable="false" src="/numberblocks/media/level-tiles-224cf01133f1.webp" alt="">
 </div>
 <nav id="screen-options" hidden aria-label="选择玩法"></nav>
+<nav id="sum-dots" aria-label="加法关卡" hidden></nav>
 <canvas id="lesson" hidden tabindex="0" aria-label="拖动地上的数字 1 到白格。也可用方向键选格，回车放置，退格撤销。"></canvas>
+<button type="button" class="icon-key" id="sum-undo" hidden aria-label="撤回上一步" title="撤回上一步">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 3 11l6 6M4 11h8q8 0 9 8"/></svg>
+</button>
 <button id="replay" class="icon-key" type="button" hidden aria-label="再玩一次">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#again"/></svg>
 </button>
@@ -85,7 +89,7 @@
 <div class="tools" id="tools" role="group" aria-label="游戏设置">
   <button class="icon-key" id="audio" type="button" aria-label="关闭声音" aria-pressed="true" title="关闭声音"><svg aria-hidden="true"><use href="#sound"/></svg></button>
   <button class="icon-key" id="reset" type="button" aria-label="重新开始" title="重新开始"><svg aria-hidden="true"><use href="#again"/></svg></button>
-  <span class="build-version" aria-label="版本 032">v032</span>
+  <span class="build-version" aria-label="版本 038">v038</span>
 </div>
 <div id="tip" class="sr" role="status"></div>
 </main>

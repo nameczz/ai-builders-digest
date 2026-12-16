@@ -2,7 +2,7 @@ const MAX_BLOCKS = 10;
 // Paint the approved scenery once per resize. Independent clouds, trees and flowers move with the breeze.
 // Measured in the approved 960-pixel-high reference. The walkable row sits
 // 63 pixels in front of the far grass edge. Feet, shadows and the tile seam share this row.
-let groundLine = 845 / 960;
+let groundLine = 845 / 960, drawMeadow;
 (() => {
   const canvas = document.querySelector('#landscape');
   const stage = document.querySelector('#stage');
@@ -16,7 +16,8 @@ let groundLine = 845 / 960;
     const k=Math.min(w/1150,h/560);
     const portrait = h > w;
     groundLine = portrait ? .70 : 845 / 960;
-    const grassEdge = portrait ? .57 : 782 / 960;
+    const home=stage.dataset.page==='home';
+    const grassEdge =home?(h>w*1.21?.63:Math.min(.645,.485+236*Math.min(w/1940,h/1090)/h)):(portrait ? .57 : 782 / 960);
     const horizon=h*grassEdge;
     const shift=h*(grassEdge-.646);
     const meadowY=f=>horizon+(h-horizon)*(f-.646)/(1-.646);
@@ -48,8 +49,9 @@ let groundLine = 845 / 960;
       for(let i=0;i<=120;i++){const f=i/120;c.lineTo(f*w,y+bump*(Math.sin(f*9+seed)*.6+Math.sin(f*18+.7+seed)*.35));}
       c.lineTo(w,h);c.closePath();c.fillStyle=color;c.fill();
     }
-    const sky=c.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#b9e5ea');sky.addColorStop(.78,'#dff2de');sky.addColorStop(1,'#edf3d9');c.fillStyle=sky;c.fillRect(0,0,w,h);
-    cloud(.37,.145,.7);cloud(.68,.225,1.02);cloud(.925,.34,.56);cloud(.13,.375,.53);
+    const sky=c.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,home?'#98e7f2':'#b9e5ea');sky.addColorStop(.78,home?'#ccf2f0':'#dff2de');sky.addColorStop(1,home?'#e8f8de':'#edf3d9');c.fillStyle=sky;c.fillRect(0,0,w,h);
+    if(home){cloud(.135,.124,1.04);cloud(.44,.09,.64);cloud(.842,.135,.88)}
+    else{cloud(.37,.145,.7);cloud(.68,.225,1.02);cloud(.925,.34,.56);cloud(.13,.375,.53)}
     hills(h*.525+shift,h*.024,'#d3e6c6',2.8);
     const distant=['#d6e8c6','#bfdcba','#b2d3b0'];
     [[-.03,.089,1.6],[.045,.055,1.1],[.227,.065,.9],[.26,.091,1.05],[.305,.042,.65],[.62,.044,.75],[.67,.083,1.19],[.718,.055,.85],[.836,.10,1.2],[.882,.078,1],[.943,.05,.8]].forEach(([f,height,s])=>{
@@ -101,7 +103,7 @@ let groundLine = 845 / 960;
     daisy(.085,.812,.94);daisy(.097,.819,.66);daisy(.178,.70,.54);daisy(.725,.788,.64);daisy(.738,.785,.48);
     breeze.innerHTML=details.join('');
   }
-  new ResizeObserver(draw).observe(stage);
+  drawMeadow=draw;new ResizeObserver(draw).observe(stage);
 })();
 
 // The original shell carries the numeral and mouth. Each rounded limb extends
@@ -219,7 +221,7 @@ const NumberPuppets = (() => {
       const hanging=arm?(a[2]==='x'?.48:side*.23):side*.20;
       const angle=reduced?0:clamp(idle+hanging*lift+(arm?r.arms[j].v:r.legs[j-2].v),-.98,.98);
       const rotation=(a[2]==='y'?-1:a[3])*angle*(arm?(r.n===5&&j===1?.70:.77):.76);
-      const applied=r.n===4&&j===1?rotation*.48:rotation;
+      const applied=r.stageAngles?.[j]??(r.n===4&&j===1?rotation*.48:rotation);
       if(sp.armPoses&&arm){
         const frames=sp.armPoses[j],index=Math.round(clamp((applied+.8)/.04,0,frames.length-1));
         drawPart(c,img,frames[index],sp.scale);
@@ -315,9 +317,9 @@ const NumberSounds = {
     "duration": 1.335
   },
   "six": {
-    "src": "/numberblocks/media/voice-six-e6bf45796165.mp3",
-    "duration": 0.64
-  }
+  "src": "/numberblocks/media/voice-six-7b3e1952e994.wav",
+  "duration": 0.877
+}
 },
   rate:24000,
   regions: {
@@ -477,12 +479,28 @@ const PlaygroundAudio = (() => {
     say(target === 1 ? 'oneTarget' : numbers[target], operandTime);
     say('equals' + result, speechEnd + .13);
   }
+  // Announce the complete expression in visual order, even when the right box was filled first.
+  function equation(a,b,sum) {
+    if(!activate())return 3450;
+    stop();
+    const now=context.currentTime, gain=context.createGain();
+    gain.connect(context.destination);
+    gain.gain.setValueAtTime(.71,now);gain.gain.setTargetAtTime(.26,now+.24,.045);
+    play('merge',now,gain);
+    say(numbers[a],now+.33);
+    say('plus',speechEnd+.06);
+    say(b===1?'oneTarget':numbers[b],speechEnd+.065);
+    say('equals'+sum,speechEnd+.085);
+    return Math.max(3650,(speechEnd-now)*1000+410);
+  }
   function count(n, goal) {
     if (!activate()) return;
     stop();
     const now=context.currentTime;
     const gain=context.createGain();
     gain.gain.setValueAtTime(n===goal ? .59 : .9,now);
+    // Leave the soft /s/ audible while the victory sound is playing.
+    if(n===6)gain.gain.setTargetAtTime(.25,now+(n===goal ? .14 : .04),.028);
     gain.connect(context.destination);
     play(n===goal?'merge':'add',now,gain);
     say(numbers[n],now+(n===goal ? .22 : .09));
@@ -503,7 +521,7 @@ const PlaygroundAudio = (() => {
     if (on) effect('on');
     else pause();
   }
-  return {prepare, activate, pick, plus, merge, count, effect, board, setEnabled, stop, pause, resume};
+  return {prepare, activate, pick, plus, merge, equation, count, effect, board, setEnabled, stop, pause, resume};
 })();
 
 (() => {
@@ -537,7 +555,7 @@ const PlaygroundAudio = (() => {
   };
 
   let inFree=false;
-  const boardPanel=get('board'), boardToggle=get('board-toggle'), recordList=get('records');
+  const back=get('change-mode'),boardPanel=get('board'), boardToggle=get('board-toggle'), recordList=get('records');
   const recordPager=get('record-pager'), recordPrevious=get('record-previous'), recordNext=get('record-next'), recordPageLabel=get('record-page');
   let snapSource=null, snapTarget=null, keyboardPiece=null;
   const records = new Set(), elById = new Map(), rigs = new Map();
@@ -556,10 +574,15 @@ const PlaygroundAudio = (() => {
     const gaps=Math.max(0,pieces.length-1)*.012+.018;
     const available=Math.max(.12,right-left-gaps);
     let scale=Math.min(H*.17,W * (H > W ? .24 : .14),H*(groundLine-.03)*100/tallest,W*available*100/Math.max(rowWidth,1));
-    const board=surfaceRect(boardPanel);
-    if(figures.some(g=>H*groundLine-g.sprite.height*g.k*scale/100<board.b+5)){
-      const besideBoard=Math.max(.12,right-Math.max(left,board.r/W+.012)-gaps);
-      scale=Math.min(scale,W*besideBoard*100/Math.max(rowWidth,1));
+    const board=surfaceRect(boardPanel),backKey=surfaceRect(back);
+    const height=Math.max(1,...figures.map(g=>g.foot-g.py));
+    const underControls=(H*groundLine-Math.max(board.b,backKey.b)-6)*100/height;
+    if(scale>underControls){
+      // An open board leaves a narrow strip on portrait screens. Prefer
+      // placing the row below it when that keeps the characters larger.
+      const room=Math.min(right,board.l/W-.012)-Math.max(left,backKey.r/W+.012)-gaps;
+      const besideControls=W*room*100/Math.max(rowWidth,1);
+      scale=Math.min(scale,Math.max(underControls,besideControls));
     }
     return scale;
   }
@@ -607,15 +630,14 @@ const PlaygroundAudio = (() => {
       right:H*groundLine>controls.t-4?controls.l/W-.012:.984};
   }
   // Pack figures horizontally on the same ground. Transparent animation padding does not
-  // participate in spacing. The board only takes floor space beside a tall figure.
+  // participate in spacing. Only tall figures have to clear the two top corners.
   function groundLayout(){
     const W=stage.clientWidth,H=stage.clientHeight,u=unit()/100;
-    const board=surfaceRect(get('board')),{left:floorLeft,right:floorRight}=floorEdges();
+    const board=surfaceRect(boardPanel),backKey=surfaceRect(back),{left:floorLeft,right:floorRight}=floorEdges();
     const entries=pieces.map(p=>{
-      const g=NumberPuppets.geometry(p.n),half=g.span*u/(2*W),top=H*groundLine-g.sprite.height*g.k*u;
-      const min=Math.max(floorLeft,top<board.b+5?board.r/W+.012:.015)+half;
-      const controlEdge=floorRight;
-      const max=controlEdge-half;
+      const g=NumberPuppets.geometry(p.n),half=g.span*u/(2*W),top=H*groundLine-(g.foot-g.py)*u;
+      const min=(top<backKey.b+5?Math.max(floorLeft,backKey.r/W+.012):floorLeft)+half;
+      const max=(top<board.b+5?Math.min(floorRight,board.l/W-.012):floorRight)-half;
       return {p,half,x:p.fall?.toX??p.x,min,max};
     }).sort((a,b)=>a.x-b.x||a.p.id-b.p.id);
     // Project onto the available interval in two passes. A newly added piece can
@@ -761,10 +783,12 @@ const PlaygroundAudio = (() => {
     recordList.hidden=!open;
     recordPager.hidden=!open;
   }
-  boardToggle.addEventListener('click',()=>{
+  function toggleBoard(){
+    cancelHold();
     setBoard(recordList.hidden);
-    if(!drag){groundLayout();pieces.forEach(drawPosition)}
-  });
+    groundLayout();pieces.forEach(drawPosition);wake();
+  }
+  boardToggle.addEventListener('click',toggleBoard);
   function renderRecords(){
     const pages=Math.max(1,Math.ceil(records.size/recordsPerPage));
     recordPage=clamp(recordPage,0,pages-1);
@@ -1041,7 +1065,7 @@ const PlaygroundAudio = (() => {
     if(feedback){arrivalLight(pieces[0],'reset');PlaygroundAudio.effect('on')}
   }
   document.addEventListener('keydown',e=>{
-    if(inFree&&e.key==='Escape'){cancelHold();if(!recordList.hidden){setBoard(false);boardToggle.focus()}}
+    if(inFree&&e.key==='Escape'){cancelHold();if(!recordList.hidden){toggleBoard();boardToggle.focus()}}
   });
   function enterFree(){
     inFree=true;
